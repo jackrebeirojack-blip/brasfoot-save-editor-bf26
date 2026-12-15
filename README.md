@@ -64,6 +64,18 @@ O gerador das classes espelho do BF26 fica em `tools/bf26/generate_mirror.py`. S
 - [`docs/field-mapping.md`](docs/field-mapping.md) — mapeamento de campos do save `.s22`.
 - [`CHANGELOG.md`](CHANGELOG.md) — histórico de versões.
 
+## O jogo (BF26)
+
+O BF26 é o jogo do canal **Brasfootonny**. Vídeo oficial: [**Brasfoot 2026 (PC) Baixar**](https://www.youtube.com/watch?v=tEdxxYQId9s).
+
+Links para baixar o jogo, da descrição do vídeo do canal dele:
+
+- [Instalador 64 bits v1.23](https://modsfire.com/38t909RJVYb1i8w)
+- [Jogo em zip](https://modsfire.com/2yr59PpFH5XfzD0)
+- [Patch de 224 ligas](https://modsfire.com/m2I4R7o17HRgQ4L)
+
+Este editor é um projeto de fã, sem afiliação com o Brasfootonny nem com o jogo. Os links acima são do canal dele; este repositório não inclui arquivos do jogo.
+
 ## Créditos
 
 Este projeto é derivado do [**Brasfoot Save Editor** original, de **leonifrazao**](https://github.com/leonifrazao/brasfoot-save-editor), editor de saves `.s22` do Brasfoot. A base utilizada aqui é a **v1.3.1** do programa original — veja o [repositório do original](https://github.com/leonifrazao/brasfoot-save-editor) e as [releases do original](https://github.com/leonifrazao/brasfoot-save-editor/releases).
