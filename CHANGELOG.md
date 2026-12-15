@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0-bf26 — Transferir jogador para qualquer time
+
+- Novo na aba **BF26**: **Transferir para...** — o jogador selecionado na busca ou no elenco vai para **qualquer time do save**, escolhido num seletor filtrável por nome/arquivo, mostrando "Jogador: Origem -> Destino". Sem descontar dinheiro (caixa, origem e destino intactos) e com a mesma limpeza do comprar forçado: sai do elenco de origem, entra no de destino, limpa empréstimo/lista de transferência/titular/banco e os cargos do time de origem. Destino igual à origem é recusado com aviso.
+- O botão rápido **Comprar forçado p/ meu time** continua igual (atalho com destino no seu time).
+- Ideia na linha do Super Hack Trapaceador / Grinder (transferência livre), a pedido do usuário.
+- Testes: 2 testes automatizados novos (serviço e tela) e teste em cópia de save real transferindo jogador para um terceiro time, com gravação e releitura conferidas e dinheiros intactos.
+- Salvar em cópia com backup e recusar o original: mantido. Live Editor continua só para o caminho clássico `.s22`; requer Java 17.
+
 ## 1.0.1-bf26 — Correção do "Selecionar Brasfoot" no modo Normal
 
 - "Selecionar Brasfoot" agora aceita arquivo **e pasta**: o `brasfoot26.exe` solto (mesmo renomeado), a pasta do jogo BF26, a pasta pai com `BF26/` dentro e o zip do pacote são reconhecidos como BF26, sem exigir classes `best.*`.

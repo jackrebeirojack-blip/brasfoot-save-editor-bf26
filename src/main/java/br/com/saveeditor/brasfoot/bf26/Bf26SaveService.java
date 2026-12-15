@@ -110,7 +110,7 @@ public class Bf26SaveService {
         }
     }
 
-    /** Resultado do comprar forçado (transferência sem descontar dinheiro). */
+    /** Resultado da transferência (comprar forçado ou p/ qualquer time, sem descontar dinheiro). */
     public record Bf26TransferResult(String playerName, String fromTeamName,
                                      String toTeamName, int fromSquadSize, int toSquadSize) {
     }
@@ -418,7 +418,7 @@ public class Bf26SaveService {
     }
 
 
-    // --- funções estilo Trapaceador: busca, comprar forçado, presets, lote ---
+    // --- funções estilo Trapaceador: busca, comprar forçado, transferir p/ qualquer time, presets, lote ---
 
     /**
      * Busca jogadores em todos os elencos (ou só no time do jogador) com
@@ -477,13 +477,9 @@ public class Bf26SaveService {
 
     /**
      * Comprar forçado: move o jogador do elenco de origem para o elenco do
-     * time do jogador, sem descontar dinheiro de ninguém. Atualiza as
-     * referências confirmadas no save: sai da lista {@code squad} da origem,
-     * entra na lista {@code squad} do destino (não há campo jogador->time
-     * no PlayerInfo), limpa empréstimo/lista de transferência e titular/
-     * posição em campo/banco, e apaga o nome dele dos cargos do time de
-     * origem (capitão, batedores, falso 9) se estiver lá. Salário e
-     * contrato são mantidos como estão.
+     * time do jogador, sem descontar dinheiro de ninguém. É o atalho da
+     * transferência genérica ({@link #transferPlayer}) com destino fixo no
+     * time do jogador.
      */
     public Bf26TransferResult forceBuy(Bf26Save save, int teamIndex, int playerIndex) {
         int destinationIndex = playerTeamIndex(save);
@@ -492,6 +488,27 @@ public class Bf26SaveService {
         }
         if (teamIndex == destinationIndex) {
             throw new IllegalArgumentException("Jogador ja esta no seu time.");
+        }
+        return transferPlayer(save, teamIndex, playerIndex, destinationIndex);
+    }
+
+    /**
+     * Transferir para qualquer time: move o jogador do elenco de origem
+     * para o elenco do time de destino escolhido, sem descontar dinheiro
+     * de ninguém (nem do caixa, nem da origem, nem do destino). Atualiza
+     * as referências confirmadas no save: sai da lista {@code squad} da
+     * origem, entra na lista {@code squad} do destino (não há campo
+     * jogador->time no PlayerInfo), limpa empréstimo/lista de transferência
+     * e titular/posição em campo/banco, e apaga o nome dele dos cargos do
+     * time de origem (capitão, batedores, falso 9) se estiver lá. Salário
+     * e contrato são mantidos como estão. Destino igual à origem é
+     * recusado sem alterar nada.
+     */
+    public Bf26TransferResult transferPlayer(Bf26Save save, int teamIndex, int playerIndex,
+                                             int destinationIndex) {
+        if (teamIndex == destinationIndex) {
+            throw new IllegalArgumentException(
+                    "Destino e o mesmo time de origem: escolha outro time para transferir.");
         }
         Object origin = teamAt(save, teamIndex);
         Object destination = teamAt(save, destinationIndex);

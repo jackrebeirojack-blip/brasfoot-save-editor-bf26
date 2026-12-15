@@ -43,11 +43,11 @@ class Bf26EditorPanelTest {
             panel.showSave(presenter.bf26Summary(), source);
 
             assertTrue(panel.summaryText().contains("2026"), panel.summaryText());
-            assertTrue(panel.summaryText().contains("TECNICO"), panel.summaryText());
+            assertTrue(panel.summaryText().contains("MARLOS"), panel.summaryText());
             assertEquals(1, panel.visibleTeamCount());
             assertEquals("Praia Grande", panel.selectedTeam().name());
             assertEquals(1, panel.visibleSquadCount());
-            assertEquals("JOGADOR", panel.selectedPlayer().name());
+            assertEquals("MAGAIVER", panel.selectedPlayer().name());
 
             panel.setTeamSearchText("praia");
             assertEquals(1, panel.visibleTeamCount());
@@ -147,24 +147,87 @@ class Bf26EditorPanelTest {
         assertEquals(10_000_000.0, reread.summary().money());
     }
 
+
+    @Test
+    void transferPlayerToAnyTeamWithFilterAndRefusal(@TempDir Path dir) throws Exception {
+        Path source = dir.resolve("carreira.sav");
+        Files.write(source, gzipSaveTwoTeams());
+        byte[] original = Files.readAllBytes(source);
+
+        Bf26SaveService service = new Bf26SaveService();
+        BrasfootPresenter presenter = new BrasfootPresenter(null, null, null, null, null,
+                null, null, null, service);
+        presenter.attach(mock(BrasfootDesktopView.class));
+        presenter.openSave(source);
+
+        List<String> statuses = new ArrayList<>();
+        List<String> errors = new ArrayList<>();
+        Path copy = dir.resolve("carreira-transferido.sav");
+        SwingUtilities.invokeAndWait(() -> {
+            Bf26EditorPanel panel = new Bf26EditorPanel(presenter, statuses::add,
+                    (title, message) -> errors.add(title + ": " + message));
+            panel.showSave(presenter.bf26Summary(), source);
+            assertEquals("Praia Grande", panel.selectedTeam().name());
+            panel.selectPlayer(0);
+            assertEquals("MAGAIVER", panel.selectedPlayer().name());
+
+            // Seletor com todos os times, filtrável por nome.
+            assertEquals(2, panel.transferDestinationCount());
+            panel.setTransferSearchText("psg");
+            assertEquals(1, panel.transferDestinationCount());
+            panel.setTransferSearchText("");
+            assertEquals(2, panel.transferDestinationCount());
+
+            // Destino igual a origem: aviso e nada muda.
+            panel.selectTransferDestination(0);
+            assertTrue(panel.transferInfoText().contains("Praia Grande -> Praia Grande"),
+                    panel.transferInfoText());
+            panel.clickTransfer();
+            assertEquals(1, errors.size());
+            assertTrue(errors.get(0).contains("Transferir"), errors.toString());
+            assertEquals(1, panel.visibleSquadCount());
+
+            // Transferir p/ o PSG (não é o meu time), sem descontar.
+            panel.selectTransferDestination(1);
+            assertTrue(panel.transferInfoText().contains("MAGAIVER: Praia Grande -> PSG"),
+                    panel.transferInfoText());
+            panel.clickTransfer();
+            assertEquals("PSG", panel.selectedTeam().name());
+            assertEquals(2, panel.visibleSquadCount());
+            assertTrue(statuses.stream().anyMatch(
+                    text -> text.contains("Praia Grande -> PSG")), statuses.toString());
+
+            assertEquals(copy, panel.saveCopyTo(copy));
+        });
+
+        assertTrue(java.util.Arrays.equals(original, Files.readAllBytes(source)));
+        Bf26SaveService.Bf26Save reread = service.open(copy);
+        assertEquals(0, service.squad(reread, 0).size());
+        assertEquals(2, service.squad(reread, 1).size());
+        assertEquals("MAGAIVER", service.squad(reread, 1).get(1).name());
+        assertEquals(10_000_000.0, reread.summary().money());
+        assertEquals(5_000_000.0, service.teams(reread).get(0).money());
+        assertEquals(900_000_000.0, service.teams(reread).get(1).money());
+    }
+
     private byte[] gzipSave() throws Exception {
         Object player = newMirror("PlayerInfo");
-        set(player, "nome", "JOGADOR");
+        set(player, "nome", "MAGAIVER");
         set(player, "posicao", "ATA");
         set(player, "overall", 90);
         set(player, "idade", 16);
 
         Object team = newMirror("Team");
         set(team, "nome", "Praia Grande");
-        set(team, "fileRef", "meutime_bra");
+        set(team, "fileRef", "praiagrande_bra");
         set(team, "money", 5_000_000.0);
         set(team, "userControlled", true);
         set(team, "squad", new ArrayList<>(List.of(player)));
 
         Object root = newMirror("GameData");
         set(root, "currentYear", 2026);
-        set(root, "coachName", "TECNICO");
-        set(root, "playerTeam", "meutime_bra");
+        set(root, "coachName", "MARLOS");
+        set(root, "playerTeam", "praiagrande_bra");
         set(root, "money", 10_000_000.0);
         set(root, "teams", new ArrayList<>(List.of(team)));
 
@@ -186,7 +249,7 @@ class Bf26EditorPanelTest {
 
     private byte[] gzipSaveTwoTeams() throws Exception {
         Object mine1 = newMirror("PlayerInfo");
-        set(mine1, "nome", "JOGADOR");
+        set(mine1, "nome", "MAGAIVER");
         set(mine1, "posicao", "A");
         set(mine1, "overall", 90);
         set(mine1, "idade", 16);
@@ -203,7 +266,7 @@ class Bf26EditorPanelTest {
 
         Object team = newMirror("Team");
         set(team, "nome", "Praia Grande");
-        set(team, "fileRef", "meutime_bra");
+        set(team, "fileRef", "praiagrande_bra");
         set(team, "money", 5_000_000.0);
         set(team, "userControlled", true);
         set(team, "squad", new ArrayList<>(List.of(mine1)));
@@ -216,8 +279,8 @@ class Bf26EditorPanelTest {
 
         Object root = newMirror("GameData");
         set(root, "currentYear", 2026);
-        set(root, "coachName", "TECNICO");
-        set(root, "playerTeam", "meutime_bra");
+        set(root, "coachName", "MARLOS");
+        set(root, "playerTeam", "praiagrande_bra");
         set(root, "money", 10_000_000.0);
         set(root, "teams", new ArrayList<>(List.of(team, rival)));
 

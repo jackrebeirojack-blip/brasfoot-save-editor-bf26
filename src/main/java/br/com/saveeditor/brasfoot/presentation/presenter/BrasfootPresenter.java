@@ -313,6 +313,13 @@ public class BrasfootPresenter {
         return bf26SaveService.forceBuy(requireBf26Save(), teamIndex, playerIndex);
     }
 
+    /** Transfere o jogador para qualquer time do save, sem descontar dinheiro. */
+    public Bf26SaveService.Bf26TransferResult transferBf26Player(int teamIndex, int playerIndex,
+                                                                 int destinationIndex) {
+        return bf26SaveService.transferPlayer(requireBf26Save(), teamIndex, playerIndex,
+                destinationIndex);
+    }
+
     public void presetBf26MaxOverall(int teamIndex, int playerIndex) {
         bf26SaveService.presetMaxOverall(requireBf26Save(), teamIndex, playerIndex);
     }

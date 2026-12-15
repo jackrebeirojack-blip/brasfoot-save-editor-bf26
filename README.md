@@ -19,6 +19,7 @@ Editor de saves do Brasfoot para computador, com dois caminhos de leitura:
 - Funções inspiradas no antigo Super Hack Trapaceador (Brasfoot 2011):
   - **Busca de jogadores com filtros**: nome, posição, idade mínima/máxima, overall mínimo e opção "só meu time".
   - **Comprar forçado**: transfere o jogador selecionado para o seu time sem descontar dinheiro.
+  - **Transferir para qualquer time** (v1.1.0-bf26): o jogador selecionado na busca ou no elenco vai para **qualquer time do save**, escolhido num seletor filtrável por nome, sem descontar dinheiro de ninguém — com a mesma limpeza do comprar forçado (empréstimo, lista de transferência, titular/banco e cargos do time de origem). Destino igual à origem é recusado com aviso. Ideia na linha do **Super Hack Trapaceador / Grinder** (transferência livre), a pedido do usuário.
   - **Presets de um clique**: Overall 99, Curar contusão e Tirar suspensão.
   - **Edição em lote** no elenco: overall de todos, idade de todos, curar elenco e tirar suspensão do elenco.
 - **Salvar cópia** com backup; gravar por cima do save original é recusado com aviso.
@@ -44,7 +45,7 @@ Baixe a versão mais recente na página de **Releases** deste repositório:
 2. Em **Selecionar Brasfoot**, escolha o `brasfoot26.exe`, a pasta do jogo BF26 ou o zip do pacote. O editor avisa **"BF26 reconhecido"** e vai para a aba BF26. (Também dá para abrir o `.sav` direto, sem selecionar o jogo.)
 3. Clique em **Abrir save** e escolha o arquivo `.sav` da sua carreira BF26.
 4. A aba **BF26** abre com o resumo e o seu time selecionado.
-5. Faça as alterações e clique em **Salvar cópia…**.
+5. Faça as alterações (para transferir: selecione o jogador, filtre e escolha o time de destino na linha **Destino:** e clique em **Transferir para...**) e clique em **Salvar cópia…**.
 6. Abra a cópia editada no jogo e confirme que está tudo certo antes de jogar nela.
 
 ## Como compilar

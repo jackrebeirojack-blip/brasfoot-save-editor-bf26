@@ -30,7 +30,7 @@ class Bf26SaveServiceTest {
         assertTrue(service.isBf26Save(source));
         Bf26SaveService.Bf26Save save = service.open(source);
         assertEquals(2026, save.summary().currentYear());
-        assertEquals("TECNICO", save.summary().coachName());
+        assertEquals("MARLOS", save.summary().coachName());
         assertEquals(10_000_000.0, save.summary().money());
         assertEquals(1, save.summary().teamCount());
         assertEquals(1, save.summary().playerCount());
@@ -54,11 +54,11 @@ class Bf26SaveServiceTest {
 
         assertEquals(1, service.teams(save).size());
         assertEquals(0, service.teams(save).get(0).index());
-        assertEquals("meutime_bra", service.teams(save).get(0).fileRef());
+        assertEquals("praiagrande_bra", service.teams(save).get(0).fileRef());
         assertEquals(5_000_000.0, service.teams(save).get(0).money());
         assertEquals(1, service.teams(save).get(0).squadSize());
         assertEquals(0, service.playerTeamIndex(save));
-        assertEquals("JOGADOR", service.squad(save, 0).get(0).name());
+        assertEquals("MAGAIVER", service.squad(save, 0).get(0).name());
         assertEquals(90, service.squad(save, 0).get(0).overall());
         assertEquals(16, service.squad(save, 0).get(0).age());
 
@@ -159,6 +159,62 @@ class Bf26SaveServiceTest {
         assertEquals(10_000_000.0, reread.summary().money());
     }
 
+
+    @Test
+    void transferPlayerToAnyTeamWithoutTouchingMoney(@TempDir Path dir) throws Exception {
+        Path source = dir.resolve("carreira.sav");
+        Files.write(source, gzipSaveThreeTeams());
+        byte[] original = Files.readAllBytes(source);
+        Bf26SaveService.Bf26Save save = service.open(source);
+        int mine = service.playerTeamIndex(save);
+        assertEquals(0, mine);
+        assertEquals(3, service.teams(save).size());
+
+        // Destino igual a origem: recusa sem alterar nada.
+        assertThrows(IllegalArgumentException.class,
+                () -> service.transferPlayer(save, 1, 0, 1));
+        assertEquals(2, service.squad(save, 1).size());
+        // Destino inexistente: recusa sem alterar nada.
+        assertThrows(IllegalArgumentException.class,
+                () -> service.transferPlayer(save, 1, 0, 99));
+        assertEquals(2, service.squad(save, 1).size());
+
+        // Vitinha: PSG (1) -> Real Teste (2), terceiro time, sem descontar.
+        var result = service.transferPlayer(save, 1, 0, 2);
+        assertEquals("Vitinha Teste", result.playerName());
+        assertEquals("PSG", result.fromTeamName());
+        assertEquals("Real Teste", result.toTeamName());
+        assertEquals(1, result.fromSquadSize());
+        assertEquals(2, result.toSquadSize());
+        assertEquals(10_000_000.0, service.refreshSummary(save).money());
+        assertEquals(5_000_000.0, service.teams(save).get(0).money());
+        assertEquals(900_000_000.0, service.teams(save).get(1).money());
+        assertEquals(700_000_000.0, service.teams(save).get(2).money());
+        assertEquals(1, service.squad(save, mine).size());
+
+        // Limpeza igual a do comprar forcado.
+        Object psg = ((List<?>) get(save.root(), "teams")).get(1);
+        assertEquals(null, get(psg, "captainName"));
+        Object moved = ((List<?>) get(((List<?>) get(save.root(), "teams")).get(2), "squad")).get(1);
+        assertEquals("Vitinha Teste", get(moved, "nome"));
+        assertEquals(false, get(moved, "loaned"));
+        assertEquals(null, get(moved, "loanedFromTeam"));
+        assertEquals(false, get(moved, "transferListed"));
+        assertEquals(false, get(moved, "listedForLoan"));
+        assertEquals(false, get(moved, "titular"));
+        assertEquals(-1, get(moved, "fieldPositionIndex"));
+        assertEquals(-1, get(moved, "benchPositionIndex"));
+
+        Path copy = service.writeCopy(save, dir.resolve("transferido.sav"));
+        Bf26SaveService.Bf26Save reread = service.open(copy);
+        assertEquals(1, service.squad(reread, 1).size());
+        assertEquals(2, service.squad(reread, 2).size());
+        assertEquals("Vitinha Teste", service.squad(reread, 2).get(1).name());
+        assertEquals(10_000_000.0, reread.summary().money());
+        assertEquals(700_000_000.0, service.teams(reread).get(2).money());
+        assertTrue(java.util.Arrays.equals(original, Files.readAllBytes(source)));
+    }
+
     @Test
     void recognizesBf26GameByExeFolderParentFolderAndZip(@TempDir Path dir) throws Exception {
         Path gameDir = Files.createDirectories(dir.resolve("BF26"));
@@ -206,21 +262,21 @@ class Bf26SaveServiceTest {
 
     private byte[] gzipSave() throws Exception {
         Object player = newMirror("PlayerInfo");
-        set(player, "nome", "JOGADOR");
+        set(player, "nome", "MAGAIVER");
         set(player, "posicao", "ATA");
         set(player, "overall", 90);
         set(player, "idade", 16);
 
         Object team = newMirror("Team");
         set(team, "nome", "Praia Grande");
-        set(team, "fileRef", "meutime_bra");
+        set(team, "fileRef", "praiagrande_bra");
         set(team, "money", 5_000_000.0);
         set(team, "squad", new java.util.ArrayList<>(List.of(player)));
 
         Object root = newMirror("GameData");
         set(root, "currentYear", 2026);
-        set(root, "coachName", "TECNICO");
-        set(root, "playerTeam", "meutime_bra");
+        set(root, "coachName", "MARLOS");
+        set(root, "playerTeam", "praiagrande_bra");
         set(root, "money", 10_000_000.0);
         set(root, "teams", new java.util.ArrayList<>(List.of(team)));
 
@@ -242,7 +298,7 @@ class Bf26SaveServiceTest {
 
     private byte[] gzipSaveTwoTeams() throws Exception {
         Object mine1 = newMirror("PlayerInfo");
-        set(mine1, "nome", "JOGADOR");
+        set(mine1, "nome", "MAGAIVER");
         set(mine1, "posicao", "A");
         set(mine1, "overall", 90);
         set(mine1, "idade", 16);
@@ -270,7 +326,7 @@ class Bf26SaveServiceTest {
 
         Object team = newMirror("Team");
         set(team, "nome", "Praia Grande");
-        set(team, "fileRef", "meutime_bra");
+        set(team, "fileRef", "praiagrande_bra");
         set(team, "money", 5_000_000.0);
         set(team, "userControlled", true);
         set(team, "squad", new java.util.ArrayList<>(List.of(mine1)));
@@ -284,10 +340,78 @@ class Bf26SaveServiceTest {
 
         Object root = newMirror("GameData");
         set(root, "currentYear", 2026);
-        set(root, "coachName", "TECNICO");
-        set(root, "playerTeam", "meutime_bra");
+        set(root, "coachName", "MARLOS");
+        set(root, "playerTeam", "praiagrande_bra");
         set(root, "money", 10_000_000.0);
         set(root, "teams", new java.util.ArrayList<>(List.of(team, rival)));
+
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        try (GZIPOutputStream gzip = new GZIPOutputStream(buffer);
+             ObjectOutputStream out = new ObjectOutputStream(gzip)) {
+            out.writeObject(root);
+        }
+        return buffer.toByteArray();
+    }
+
+
+    private byte[] gzipSaveThreeTeams() throws Exception {
+        Object mine1 = newMirror("PlayerInfo");
+        set(mine1, "nome", "MAGAIVER");
+        set(mine1, "posicao", "A");
+        set(mine1, "overall", 90);
+        set(mine1, "idade", 16);
+
+        Object rival1 = newMirror("PlayerInfo");
+        set(rival1, "nome", "Vitinha Teste");
+        set(rival1, "posicao", "M");
+        set(rival1, "overall", 65);
+        set(rival1, "idade", 26);
+        set(rival1, "loaned", true);
+        set(rival1, "loanedFromTeam", "outro_time");
+        set(rival1, "transferListed", true);
+        set(rival1, "listedForLoan", true);
+        set(rival1, "titular", true);
+        set(rival1, "fieldPositionIndex", 5);
+        set(rival1, "benchPositionIndex", 2);
+
+        Object rival2 = newMirror("PlayerInfo");
+        set(rival2, "nome", "Outro Jogador");
+        set(rival2, "posicao", "Z");
+        set(rival2, "overall", 50);
+        set(rival2, "idade", 30);
+
+        Object third1 = newMirror("PlayerInfo");
+        set(third1, "nome", "Jogador do Real");
+        set(third1, "posicao", "A");
+        set(third1, "overall", 70);
+        set(third1, "idade", 24);
+
+        Object team = newMirror("Team");
+        set(team, "nome", "Praia Grande");
+        set(team, "fileRef", "praiagrande_bra");
+        set(team, "money", 5_000_000.0);
+        set(team, "userControlled", true);
+        set(team, "squad", new java.util.ArrayList<>(List.of(mine1)));
+
+        Object rival = newMirror("Team");
+        set(rival, "nome", "PSG");
+        set(rival, "fileRef", "parissaintgermain_fr");
+        set(rival, "money", 900_000_000.0);
+        set(rival, "captainName", "Vitinha Teste");
+        set(rival, "squad", new java.util.ArrayList<>(List.of(rival1, rival2)));
+
+        Object third = newMirror("Team");
+        set(third, "nome", "Real Teste");
+        set(third, "fileRef", "realteste_es");
+        set(third, "money", 700_000_000.0);
+        set(third, "squad", new java.util.ArrayList<>(List.of(third1)));
+
+        Object root = newMirror("GameData");
+        set(root, "currentYear", 2026);
+        set(root, "coachName", "MARLOS");
+        set(root, "playerTeam", "praiagrande_bra");
+        set(root, "money", 10_000_000.0);
+        set(root, "teams", new java.util.ArrayList<>(List.of(team, rival, third)));
 
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         try (GZIPOutputStream gzip = new GZIPOutputStream(buffer);

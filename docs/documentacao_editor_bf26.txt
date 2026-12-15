@@ -12,7 +12,7 @@ O zip original e o save original do usuario nao foram alterados.
 Nenhum exe do usuario foi executado; analise so de arquivos e dados.
 
 COMO O SAVE BF26 E POR DENTRO
-- Arquivo .sav, 2.681.530 bytes no save de teste (save).
+- Arquivo .sav, 2.681.530 bytes no save de teste (MAGA).
 - Por dentro: GZIP contendo serializacao Java, 27.110.282 bytes
   descomprimido, classe raiz GameData (pacote padrao).
 - Descritores extraidos do fluxo: 73 classes no total, sendo 60 do
@@ -49,10 +49,10 @@ COMO GRAVA
   servico. Edicao exposta: setMoney (campo money da raiz).
 
 TESTE DE IDA E VOLTA (copia do save do usuario, aqui)
-- Leitura: ano 2026, semana 1, rodada 10, tecnico TECNICO (Brasil),
-  time do jogador meutime_bra, save save, dinheiro 10.000.000,
+- Leitura: ano 2026, semana 1, rodada 10, tecnico MARLOS (Brasil),
+  time do jogador praiagrande_bra, save MAGA, dinheiro 10.000.000,
   3.240 times, 77.192 jogadores nos elencos.
-- Time do jogador: MEU TIME' (nome como esta no save),
+- Time do jogador: PRAIA GRANDE' (nome como esta no save),
   dinheiro 3.000.000, elenco com 26 jogadores (ex.: COFRE, G,
   overall 27, 16 anos).
 - Copia sem alterar: 2.681.529 bytes; descomprimida com o mesmo
@@ -136,9 +136,9 @@ PROGRAMA GERADO PARA TESTAR NO PC
   ainda nao foi vista aberta; o painel foi testado headless.
 
 TESTE DE IDA E VOLTA FINAL (copia do save do usuario)
-- Leitura: ano 2026, semana 1, rodada 10, tecnico TECNICO (Brasil),
-  time meutime_bra, caixa 10.000.000, 3.240 times, 77.192
-  jogadores. MEU TIME' (indice 2188), dinheiro 3.000.000,
+- Leitura: ano 2026, semana 1, rodada 10, tecnico MARLOS (Brasil),
+  time praiagrande_bra, caixa 10.000.000, 3.240 times, 77.192
+  jogadores. PRAIA GRANDE' (indice 2188), dinheiro 3.000.000,
   elenco 26.
 - Copia sem alterar: 2.681.529 bytes, MD5
   34ec638b7e376a5874dfa07e1e308b6f, releitura identica.
@@ -251,7 +251,7 @@ TESTE EM COPIA DO SAVE DO USUARIO (aqui, save original intacto)
   Vitinha, PSG, overall 65, 26 anos. Busca so meu time: 26.
   Busca atacantes A 14-30 overall minimo 60: 12, topo Lamine Yamal
   64 (Barcelona). Busca "shane lutu": 1, lesionado, FC Ahau.
-- Comprar forcado Vitinha PSG -> MEU TIME': elenco PSG 24 -> 23,
+- Comprar forcado Vitinha PSG -> PRAIA GRANDE': elenco PSG 24 -> 23,
   Praia 26 -> 27; caixa da raiz 10.000.000, dinheiro do Praia
   3.000.000 e dinheiro do PSG 21.000.000 intactos.
 - Preset overall 99 no Vitinha conferido; curar contusao no unico
@@ -357,3 +357,63 @@ PENDENCIAS HONESTAS DA ETAPA 4
   arquivos reais e teste headless, sem janela de verdade.
 - Live no BF26 continua nao existindo, por desenho: e do caminho
   antigo. Agora a tela explica isso em vez de simplesmente nao abrir.
+
+ETAPA 5 - TRANSFERIR JOGADOR PARA QUALQUER TIME (v1.1.0-bf26)
+Data: 15/12/2026
+
+O QUE ENTROU
+- Pedido do usuario: transferir o jogador "ate pra qualquer time que
+  eu quisesse", nao so comprar forcado para o time dele. Ideia na
+  linha do Super Hack Trapaceador / Grinder (transferencia livre).
+- Aba BF26, linha nova "Destino:": campo de filtro por nome/arquivo
+  do time, seletor com qualquer time do save (nome + arquivo, seu
+  time marcado), botao "Transferir para..." e rotulo
+  "Jogador: Nome: Origem -> Destino" conforme a selecao.
+- Vale para jogador selecionado na busca ou no elenco. O botao
+  rapido "Comprar forcado p/ meu time" continua igual.
+- Sem descontar dinheiro de ninguem (caixa, origem e destino
+  intactos). Mesma limpeza do comprar forcado: sai do squad da
+  origem, entra no squad do destino, limpa emprestimo/lista de
+  transferencia/titular/posicao em campo/banco e apaga o nome dos
+  cargos da origem (capitao, batedores, falso 9). Salario/contrato
+  mantidos.
+- Destino igual a origem: recusado com aviso, nada muda. Destino
+  inexistente tambem recusa sem alterar.
+- Codigo: Bf26SaveService.transferPlayer(save, origem, jogador,
+  destino) concentra a logica; forceBuy virou atalho com destino no
+  time do jogador. BrasfootPresenter.transferBf26Player expoe para a
+  tela. Salvar continua em copia com backup, recusando o original.
+
+TESTES DESTA ETAPA
+- Automatizados novos: Bf26SaveServiceTest
+  transferPlayerToAnyTeamWithoutTouchingMoney (3 times, terceiro
+  destino, recusas, limpeza, dinheiro intacto, gravar e reler) e
+  Bf26EditorPanelTest transferPlayerToAnyTeamWithFilterAndRefusal
+  (filtro do seletor, rotulo Origem -> Destino, aviso destino=origem,
+  transferir p/ time que nao e o meu, gravar e reler).
+- Rodados aqui: Bf26SaveServiceTest 7/7, Bf26EditorPanelTest 3/3,
+  BrasfootPresenterTest 6/6 (16/16), javac 17 com as bibliotecas de
+  dentro do jar + JUnit/Mockito baixados para /tmp.
+- Copia do save real do usuario (MAGA_1_pxul.sav, so leitura do
+  original): Vitinha (overall 65) do PSG (elenco 24) para o Real
+  Madrid (elenco 27) - terceiro time, nem origem nem PRAIA GRANDE'
+  (elenco 26). Depois: PSG 23, Real Madrid 28, Praia Grande 26.
+  Caixa 10.000.000, PSG 21.000.000, Real Madrid 21.000.000 e Praia
+  Grande 3.000.000 intactos; total 77.192 jogadores e 3.240 times
+  iguais. Destino=origem recusado antes, sem mudar nada. Copia
+  gravada (2.681.516 bytes) e relida confirmando tudo.
+- MD5 do save original intacto antes e depois:
+  a4fae262982a4dffff50743db39c91c1.
+- Programas regerados pelo mesmo processo (javac 17, classes trocadas
+  dentro do jar, exe = cabecalho launch4j + jar): jar 15.109.860
+  bytes, MD5 fc40d92a228b5e6b32cd2af855806e86; exe 15.174.372 bytes,
+  MD5 46be5662181b918bc3fc3be73c095e67. 481 entradas (1 classe nova
+  do seletor), integridade OK. JAR iniciou aqui ate a parte grafica
+  (sem tela), como esperado.
+
+PENDENCIAS HONESTAS DA ETAPA 5
+- Confirmacao final e no PC do usuario: abrir a copia transferida no
+  jogo BF26 e ver o jogador no time novo. Aqui foi teste em copia +
+  releitura pelo editor, sem rodar o jogo.
+- Live Editor continua so para o caminho antigo (.s22); BF26 usa o
+  modo Normal abrindo o .sav. Requer Java 17.

@@ -5,6 +5,7 @@ import br.com.saveeditor.brasfoot.bf26.Bf26SaveSummary;
 import br.com.saveeditor.brasfoot.presentation.presenter.BrasfootPresenter;
 
 import javax.swing.BorderFactory;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -31,7 +32,8 @@ import java.util.function.Consumer;
  * elenco do time selecionado, edição de dinheiro (raiz e time) e de
  * overall/idade do jogador selecionado, mais as funções estilo
  * Trapaceador: busca de jogadores com filtros, comprar forçado para o
- * time do jogador, presets (overall máximo, curar contusão, tirar
+ * time do jogador, transferir o jogador selecionado para qualquer time
+ * do save (seletor filtrável por nome), presets (overall máximo, curar
  * suspensão) e edição em lote no elenco. Grava sempre numa cópia nova;
  * sobrescrever o arquivo original aberto é recusado aqui e no serviço.
  */
@@ -90,6 +92,12 @@ final class Bf26EditorPanel extends JPanel {
             "Jogador", "Time atual", "Posição", "Overall", "Idade", "Nacionalidade",
             "Contusão", "Suspensão");
     private final JButton forceBuyButton = new JButton("Comprar forçado p/ meu time");
+    private final SearchField transferSearch =
+            new SearchField("Filtrar time de destino por nome ou arquivo", 20);
+    private final JComboBox<Bf26SaveService.Bf26TeamRow> transferDestination = new JComboBox<>();
+    private final JButton transferButton = new JButton("Transferir para...");
+    private final JLabel transferInfoLabel = new JLabel("Jogador: nenhum");
+    private List<Bf26SaveService.Bf26TeamRow> allTeams = List.of();
     private final JButton presetMaxButton = new JButton("Overall 99");
     private final JButton healButton = new JButton("Curar contusão");
     private final JButton clearSuspensionButton = new JButton("Tirar suspensão");
@@ -144,6 +152,26 @@ final class Bf26EditorPanel extends JPanel {
             if (row != null) onPlayerSelected(row.toPlayerRow());
         });
         forceBuyButton.addActionListener(e -> forceBuy());
+        transferDestination.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> list,
+                    Object value, int index, boolean isSelected, boolean cellHasFocus) {
+                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                if (value instanceof Bf26SaveService.Bf26TeamRow team) {
+                    setText(text(team.name()) + " (" + text(team.fileRef()) + ")"
+                            + (team.userControlled() ? " — seu time" : ""));
+                }
+                return this;
+            }
+        });
+        transferSearch.onSearch(this::filterTransferDestinations);
+        transferDestination.addActionListener(e -> {
+            if (!loading) {
+                updateTransferInfo();
+                updateEnabled();
+            }
+        });
+        transferButton.addActionListener(e -> transferToSelected());
         presetMaxButton.addActionListener(e -> presetMax());
         healButton.addActionListener(e -> healSelected());
         clearSuspensionButton.addActionListener(e -> clearSuspensionSelected());
@@ -178,7 +206,7 @@ final class Bf26EditorPanel extends JPanel {
     }
 
     private JPanel editPanel() {
-        JPanel panel = new JPanel(new GridLayout(5, 1, 2, 2));
+        JPanel panel = new JPanel(new GridLayout(6, 1, 2, 2));
         panel.setBorder(BorderFactory.createTitledBorder("Editar (vale ao salvar a cópia)"));
 
         JPanel moneyRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
@@ -208,6 +236,14 @@ final class Bf26EditorPanel extends JPanel {
         trapRow.add(clearSuspensionButton);
         panel.add(trapRow);
 
+        JPanel transferRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        transferRow.add(new JLabel("Destino:"));
+        transferRow.add(transferSearch);
+        transferRow.add(transferDestination);
+        transferRow.add(transferButton);
+        transferRow.add(transferInfoLabel);
+        panel.add(transferRow);
+
         JPanel batchRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
         batchRow.add(new JLabel("Lote no elenco do time selecionado (usa overall/idade acima):"));
         batchRow.add(batchOverallButton);
@@ -232,6 +268,9 @@ final class Bf26EditorPanel extends JPanel {
             teamTable.filter(team -> true);
             refreshSummary(summary);
             List<Bf26SaveService.Bf26TeamRow> teams = presenter.bf26Teams();
+            allTeams = teams;
+            transferSearch.setText("");
+            refreshTransferDestinations(null);
             teamTable.setRows(teams, true);
             updateTeamCount(teams.size());
             int playerTeam = presenter.bf26PlayerTeamIndex();
@@ -265,6 +304,10 @@ final class Bf26EditorPanel extends JPanel {
         searchTable.setRows(List.of(), true);
         searchCount.setText("");
         searchTotal = 0;
+        allTeams = List.of();
+        transferSearch.setText("");
+        refreshTransferDestinations(null);
+        transferInfoLabel.setText("Jogador: nenhum");
         updateEnabled();
     }
 
@@ -302,6 +345,7 @@ final class Bf26EditorPanel extends JPanel {
             teamMoneyField.setText(Long.toString((long) team.money()));
             squadTable.setRows(presenter.bf26Squad(team.index()), true);
         }
+        updateTransferInfo();
         updateEnabled();
     }
 
@@ -316,6 +360,7 @@ final class Bf26EditorPanel extends JPanel {
             ageSpinner.setValue(clamp(player.age(),
                     Bf26SaveService.MIN_AGE, Bf26SaveService.MAX_AGE));
         }
+        updateTransferInfo();
         updateEnabled();
     }
 
@@ -406,6 +451,89 @@ final class Bf26EditorPanel extends JPanel {
                     + ". Use Salvar cópia para gravar.");
         } catch (RuntimeException e) {
             error.accept("Comprar forçado", e.getMessage());
+        }
+        updateEnabled();
+    }
+
+    /** Recarrega o seletor de destino com todos os times, respeitando o filtro. */
+    private void refreshTransferDestinations(Integer keepIndex) {
+        var query = transferSearch.matcher();
+        boolean wasLoading = loading;
+        loading = true;
+        try {
+            transferDestination.removeAllItems();
+            for (Bf26SaveService.Bf26TeamRow team : allTeams) {
+                if (query.test(team.name()) || query.test(team.fileRef())) {
+                    transferDestination.addItem(team);
+                }
+            }
+            if (keepIndex != null) {
+                for (int i = 0; i < transferDestination.getItemCount(); i++) {
+                    if (transferDestination.getItemAt(i).index() == keepIndex) {
+                        transferDestination.setSelectedIndex(i);
+                        break;
+                    }
+                }
+            }
+        } finally {
+            loading = wasLoading;
+        }
+        updateTransferInfo();
+    }
+
+    private void filterTransferDestinations() {
+        if (loading) return;
+        Bf26SaveService.Bf26TeamRow current =
+                (Bf26SaveService.Bf26TeamRow) transferDestination.getSelectedItem();
+        refreshTransferDestinations(current == null ? null : current.index());
+        updateEnabled();
+    }
+
+    private String teamName(int teamIndex) {
+        for (Bf26SaveService.Bf26TeamRow team : allTeams) {
+            if (team.index() == teamIndex) return text(team.name());
+        }
+        return "-";
+    }
+
+    /** Mostra "Jogador: Nome: Origem -> Destino" conforme a seleção atual. */
+    private void updateTransferInfo() {
+        if (selectedPlayer == null) {
+            transferInfoLabel.setText("Jogador: nenhum");
+            return;
+        }
+        Bf26SaveService.Bf26TeamRow destination =
+                (Bf26SaveService.Bf26TeamRow) transferDestination.getSelectedItem();
+        transferInfoLabel.setText("Jogador: " + text(selectedPlayer.name()) + ": "
+                + teamName(selectedPlayer.teamIndex()) + " -> "
+                + (destination == null ? "(escolha o destino)" : text(destination.name())));
+    }
+
+    private void transferToSelected() {
+        if (selectedPlayer == null) return;
+        Bf26SaveService.Bf26TeamRow destination =
+                (Bf26SaveService.Bf26TeamRow) transferDestination.getSelectedItem();
+        if (destination == null) {
+            error.accept("Transferir para...",
+                    "Escolha o time de destino no seletor (use o filtro por nome se precisar).");
+            return;
+        }
+        try {
+            Bf26SaveService.Bf26TransferResult result = presenter.transferBf26Player(
+                    selectedPlayer.teamIndex(), selectedPlayer.playerIndex(),
+                    destination.index());
+            reloadTeamsKeepingSelection();
+            teamTable.revealRecord(destination.index());
+            searchTable.setRows(List.of(), true);
+            searchCount.setText("");
+            refreshSummary(presenter.bf26Summary());
+            status.accept("Jogador: " + text(result.playerName()) + ": "
+                    + text(result.fromTeamName()) + " -> " + text(result.toTeamName())
+                    + ", sem descontar dinheiro. Elencos: origem "
+                    + result.fromSquadSize() + ", destino " + result.toSquadSize()
+                    + ". Use Salvar cópia para gravar.");
+        } catch (RuntimeException e) {
+            error.accept("Transferir para...", e.getMessage());
         }
         updateEnabled();
     }
@@ -515,7 +643,11 @@ final class Bf26EditorPanel extends JPanel {
 
     private void reloadTeamsKeepingSelection() {
         Integer keep = selectedTeam == null ? null : selectedTeam.index();
-        teamTable.setRows(presenter.bf26Teams(), false);
+        Bf26SaveService.Bf26TeamRow destination =
+                (Bf26SaveService.Bf26TeamRow) transferDestination.getSelectedItem();
+        allTeams = presenter.bf26Teams();
+        refreshTransferDestinations(destination == null ? null : destination.index());
+        teamTable.setRows(allTeams, false);
         filterTeams();
         if (keep != null) teamTable.revealRecord(keep);
     }
@@ -560,7 +692,7 @@ final class Bf26EditorPanel extends JPanel {
         return written;
     }
 
-    /** Nome sugerido da cópia: {@code save.sav} vira {@code save-editado.sav}. */
+    /** Nome sugerido da cópia: {@code MAGA.sav} vira {@code MAGA-editado.sav}. */
     static String suggestedCopyName(Path source) {
         String name = source.getFileName().toString();
         int dot = name.lastIndexOf('.');
@@ -586,6 +718,9 @@ final class Bf26EditorPanel extends JPanel {
         maxAgeSpinner.setEnabled(open);
         minOverallSpinner.setEnabled(open);
         onlyMyTeam.setEnabled(open);
+        transferSearch.setEnabled(open);
+        transferDestination.setEnabled(open);
+        transferButton.setEnabled(open && selectedPlayer != null);
         boolean player = open && selectedPlayer != null;
         forceBuyButton.setEnabled(player
                 && selectedPlayer.teamIndex() != presenter.bf26PlayerTeamIndex());
@@ -635,6 +770,18 @@ final class Bf26EditorPanel extends JPanel {
         }
     }
     void clickForceBuy() { forceBuyButton.doClick(); }
+    void setTransferSearchText(String text) { transferSearch.setText(text); }
+    int transferDestinationCount() { return transferDestination.getItemCount(); }
+    void selectTransferDestination(int teamIndex) {
+        for (int i = 0; i < transferDestination.getItemCount(); i++) {
+            if (transferDestination.getItemAt(i).index() == teamIndex) {
+                transferDestination.setSelectedIndex(i);
+                return;
+            }
+        }
+    }
+    String transferInfoText() { return transferInfoLabel.getText(); }
+    void clickTransfer() { transferButton.doClick(); }
     void clickPresetMax() { presetMaxButton.doClick(); }
     void clickHeal() { healButton.doClick(); }
     void clickClearSuspension() { clearSuspensionButton.doClick(); }
