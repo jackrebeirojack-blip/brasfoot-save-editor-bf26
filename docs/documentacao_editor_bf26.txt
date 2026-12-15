@@ -1,0 +1,293 @@
+DOCUMENTACAO - EDITOR DE SAVE COM CAMINHO BF26
+Data: 15/12/2026
+
+O QUE E
+O editor de save (brasfoot-save-editor 1.3.1) so abria save .s22 do
+Brasfoot de PC antigo (22/23 e Real Brasfoot 2026), com Kryo e classes
+best.*. Foi adicionado, ao lado do caminho antigo e sem apagar ele, o
+caminho novo para o jogo BF26 (brasfoot26.exe), cujo save e .sav.
+
+Trabalho feito numa copia do codigo em ~/workspace/editor_bf26/.
+O zip original e o save original do usuario nao foram alterados.
+Nenhum exe do usuario foi executado; analise so de arquivos e dados.
+
+COMO O SAVE BF26 E POR DENTRO
+- Arquivo .sav, 2.681.530 bytes no save de teste (save).
+- Por dentro: GZIP contendo serializacao Java, 27.110.282 bytes
+  descomprimido, classe raiz GameData (pacote padrao).
+- Descritores extraidos do fluxo: 73 classes no total, sendo 60 do
+  jogo com 976 campos, mais classes java.* e arrays.
+- Campos legiveis: currentYear, coachName, money, teams; Team tem
+  nome, fileRef, money, divisao, squad; PlayerInfo tem nome, posicao,
+  overall, idade, nacionalidade.
+
+COMO LE
+1. tools/bf26/generate_mirror.py le o fluxo de serializacao sem
+   desserializar, extrai nome, serialVersionUID e campos de cada
+   classe e gera as classes espelho em src/main/java/*.java
+   (51 arquivos; 9 classes internas vao aninhadas; 65 .class).
+2. Tipos de campo sem descritor neste save (valor nulo) viraram stub
+   marcado como nao confirmado: Player, CaribbeanCup,
+   FriendlyTournament, RecopaParaibana, Supermundial.
+3. br.com.saveeditor.brasfoot.bf26.Bf26SaveService reconhece o save
+   (GZIP + raiz GameData) e o pacote do jogo (zip com
+   serialization-config.json contendo GameData/Team/Player/Coach, ou
+   brasfoot26.exe), desserializa com ObjectInputStream com whitelist
+   de classes (so espelhos BF26 e java.* necessarios; proxy recusado)
+   e expoe resumo: ano, semana, rodada, tecnico, nacionalidade, time
+   do jogador, dinheiro, lista de times com elenco (nome, posicao,
+   overall, idade).
+4. Integracao: o seletor de arquivo aceita .s22 e .sav; o presenter
+   desvia .sav BF26 para o caminho novo e mostra o resumo na barra de
+   status; selecionar o pacote BF26 na biblioteca e reconhecido sem
+   tentar carregar classes best.*.
+
+COMO GRAVA
+- Serializa o objeto raiz de volta, comprime em GZIP e grava numa
+  copia nova, com backup do destino se ele ja existir.
+- Nesta etapa, gravar por cima do save original e recusado pelo
+  servico. Edicao exposta: setMoney (campo money da raiz).
+
+TESTE DE IDA E VOLTA (copia do save do usuario, aqui)
+- Leitura: ano 2026, semana 1, rodada 10, tecnico TECNICO (Brasil),
+  time do jogador meutime_bra, save save, dinheiro 10.000.000,
+  3.240 times, 77.192 jogadores nos elencos.
+- Time do jogador: MEU TIME' (nome como esta no save),
+  dinheiro 3.000.000, elenco com 26 jogadores (ex.: COFRE, G,
+  overall 27, 16 anos).
+- Copia sem alterar: 2.681.529 bytes; descomprimida com o mesmo
+  tamanho do original (27.110.282 bytes) e apenas 1 byte diferente
+  no fluxo; releitura com resumo identico (ano, tecnico, dinheiro,
+  times, jogadores e elencos iguais).
+- Copia com dinheiro alterado de 10.000.000 para 11.000.000:
+  releitura conferiu 11.000.000.
+- MD5: original a4fae262982a4dffff50743db39c91c1;
+  copia sem alterar 34ec638b7e376a5874dfa07e1e308b6f;
+  copia editada e0630f569eaa4f5daabdde8f58284da8.
+- Verificacao reproduzivel: classe Bf26RoundTripCheck
+  (argumentos: save.sav e diretorio de saida).
+- Testes unitarios novos (Bf26SaveServiceTest, 2 testes) e os do
+  presenter (6 testes): 8 de 8 passaram.
+- Compilacao: os 175 fontes principais compilaram com javac 17
+  usando as bibliotecas de dentro do exe do editor mais o Lombok.
+  O mvn verify completo nao rodou aqui porque o Maven nao conseguiu
+  baixar as dependencias pelo proxy do ambiente (erro de SSL/
+  protocolo ao buscar o POM pai do Spring Boot). Num PC com Maven e
+  internet normal, o caminho e mvn verify.
+
+O QUE FALTA / PENDENCIAS HONESTAS
+- UI Swing: o save BF26 abre e o resumo aparece na barra de status,
+  mas as abas de edicao (Times, Jogadores etc.) ainda sao as do
+  caminho .s22; nao ha tela de edicao BF26 ainda, nem botao de
+  salvar copia ligado na janela (o servico e o presenter ja tem
+  writeBf26Copy). E a proxima etapa.
+- As classes espelho foram geradas dos descritores deste save. Um
+  save de outra versao do BF26, ou com objetos das classes stub
+  (Player etc.) nao nulos, ou com constantes de enum novas, pode
+  recusar na leitura; a correcao e regenerar com
+  tools/bf26/generate_mirror.py a partir desse save.
+- Nao foi testado abrir a copia gravada dentro do jogo BF26 no PC
+  do usuario. Aqui foi teste de leitura e gravacao em copia, com
+  releitura conferida. So o teste no jogo confirma de verdade.
+- Exe final do editor nao foi gerado nesta etapa.
+
+ETAPA 2 - TELA DE EDICAO BF26 E PROGRAMA GERADO (15/12/2026)
+
+TELA DE EDICAO
+- Nova aba "BF26" na janela do editor (abas do caminho .s22 intactas,
+  nas mesmas posicoes). Ao abrir save .sav BF26, a aba e preenchida e
+  trazida a frente; ao abrir save .s22, o painel BF26 e limpo.
+- Painel novo: Bf26EditorPanel (pacote swing). Mostra resumo no topo
+  (ano, tecnico, time do jogador, caixa, numero de times/jogadores,
+  arquivo), busca de times por nome/fileRef com contagem, tabela de
+  times e tabela do elenco do time selecionado lado a lado
+  (ordenaveis). Ao abrir, seleciona o time do jogador.
+- Campos editaveis confirmados nos espelhos, com limites:
+  GameData.money (caixa da raiz), Team.money (time selecionado e
+  time do jogador), PlayerInfo.overall (1 a 99) e PlayerInfo.idade
+  (14 a 60). Dinheiro validado: finito, de 0 a 999.999.999.999.
+  Fora do limite ou indice invalido: erro e nada muda.
+- Botao "Salvar copia..." com seletor sugerindo <nome>-editado.sav
+  na pasta do original. Destino igual ao arquivo original aberto e
+  recusado com aviso, sem gravar. Destino existente diferente grava
+  com backup .bak-<data>. Nesta etapa, salvar e sempre em copia nova.
+- Arquivos: Bf26EditorPanel.java e Bf26EditorPanelTest.java criados;
+  Bf26SaveService.java, BrasfootPresenter.java,
+  BrasfootDesktopView.java (showBf26Save como metodo default),
+  SwingMainWindow.java e Bf26SaveServiceTest.java alterados.
+
+PROGRAMA GERADO PARA TESTAR NO PC
+- ~/workspace/your_files/brasfoot-save-editor-bf26.jar
+  15.092.942 bytes, MD5 e45d5506960fa2008676295d46170458.
+- ~/workspace/your_files/brasfoot-save-editor-bf26.exe
+  15.157.454 bytes, MD5 d7f446358c40107a7de00847bb8b9bd3.
+- Como foi gerado: o Maven nao baixa dependencias neste ambiente,
+  entao os 176 fontes foram compilados com javac 17 usando as 29
+  bibliotecas de dentro do exe original do editor mais o Lombok, e o
+  JAR executavel foi remontado no mesmo formato Spring Boot do
+  original (classes novas em BOOT-INF/classes, bibliotecas
+  intactas). O exe e o mesmo lancador Windows do editor original com
+  o JAR novo embutido. Requer Java 17 instalado no PC, como o
+  original.
+- Conferencia: JAR e exe com 477 entradas, integridade do zip OK,
+  classe da tela BF26 presente. O JAR foi iniciado aqui em modo
+  headless: o Spring Boot subiu e so parou ao tentar abrir a janela
+  grafica (sem tela neste ambiente), como esperado. A janela em si
+  ainda nao foi vista aberta; o painel foi testado headless.
+
+TESTE DE IDA E VOLTA FINAL (copia do save do usuario)
+- Leitura: ano 2026, semana 1, rodada 10, tecnico TECNICO (Brasil),
+  time meutime_bra, caixa 10.000.000, 3.240 times, 77.192
+  jogadores. MEU TIME' (indice 2188), dinheiro 3.000.000,
+  elenco 26.
+- Copia sem alterar: 2.681.529 bytes, MD5
+  34ec638b7e376a5874dfa07e1e308b6f, releitura identica.
+- Edicao final numa copia: caixa 10.000.000 -> 12.000.000, dinheiro
+  do time 3.000.000 -> 9.000.000, Joao Henrique overall 17 -> 88 e
+  idade 18 -> 20. Copia gravada com 2.681.535 bytes, MD5
+  9995f2b6ea6d4e80339e4e9056e48538, releitura conferiu os quatro
+  valores, com 3.240 times e 77.192 jogadores.
+- Salvar por cima do original foi recusado com aviso, sem gravar.
+- Save original intacto: 2.681.530 bytes, MD5
+  a4fae262982a4dffff50743db39c91c1 antes e depois.
+- Testes automatizados: 11 de 11 passaram (Bf26SaveServiceTest 4,
+  BrasfootPresenterTest 6, Bf26EditorPanelTest 1). Compilacao
+  principal: 176 fontes, 293 classes, OK.
+
+SUPER HACK TRAPACEADOR 2011 (segundo programa, so analise)
+- Analise parada, sem executar, documentada em
+  ~/workspace/your_files/documentacao_trapaceador_2011.txt
+  (16.517 bytes, 311 linhas). Resumo: editor de save .s11 do
+  Brasfoot 2011 de PC, so jogador um por vez (busca com filtros,
+  comprar forcado sem descontar dinheiro, editar nome/idade/forca/
+  energia/posicao/lado/nacionalidade/caracteristicas/estrela/
+  passe/salario, curar contusao, tirar suspensao, codigos secretos
+  tipo godplayer), gravando bytes direto no save original, sem
+  backup. Ideias aproveitaveis no BF26: busca com filtros,
+  comprar forcado, presets de um clique e edicao em lote a partir
+  da busca. Nao aproveitar: posicoes de byte de 2011 e gravar sem
+  backup.
+
+PENDENCIAS HONESTAS DA ETAPA 2
+- A copia editada ainda nao foi aberta dentro do jogo BF26 no PC do
+  usuario; aqui foi releitura pelo proprio editor. So o teste no
+  jogo confirma de verdade. Testar sempre numa copia do save.
+- A janela completa ainda nao foi vista aberta com tela; o painel
+  foi testado headless e o JAR iniciou ate a parte grafica.
+- Edicao e so nos quatro campos confirmados acima. Aplicar dinheiro
+  do time recarrega as tabelas e a selecao do jogador volta ao
+  primeiro do elenco.
+- Suite completa de testes nao compila neste ambiente por falta de
+  jars de teste (mockito-junit-jupiter, AssertJ, ArchUnit);
+  limitacao pre-existente. mvn verify segue dependendo de rede e
+  Maven normais no PC.
+- Classes espelho geradas deste save: save de outra versao do BF26
+  pode recusar e precisar regenerar com
+  tools/bf26/generate_mirror.py a partir desse save.
+
+ETAPA 3 - FUNCOES DO TRAPACEADOR NO EDITOR BF26 (15/12/2026)
+
+CAMPOS CONFIRMADOS NO SAVE BF26 PARA ESTA ETAPA
+- PlayerInfo: nome, posicao (G/L/Z/M/A), overall, idade, nacionalidade
+  (codigo numerico em texto), injured, injuryGames, injurySeverity,
+  injuryReturnDate, suspensionGames, yellowCardCount, expelled,
+  energia, loaned, loanedFromTeam, loanExpiration, transferListed,
+  listedForLoan, titular, fieldPositionIndex, benchPositionIndex,
+  salary, contractExpiration. Nao existe campo jogador->time no
+  PlayerInfo: o vinculo e estar na lista squad do Team.
+- Team: squad, youthSquad, captainName, cornerTakerName,
+  freeKickTakerName, false9PlayerName (cargos por nome).
+- No save de teste: 77.192 jogadores nos elencos, posicoes
+  G 8.647 / L 12.423 / Z 13.581 / M 25.043 / A 17.498; 1 lesionado
+  (Shane Lutu, FC Ahau, 2 jogos), 0 suspensos, 0 com cartao amarelo,
+  0 expulsos, 0 emprestados, 1.589 listados para
+  transferencia/emprestimo. Os campos de suspensao existem e foram
+  testados no teste automatizado; neste save estavam todos zerados
+  (inicio de temporada).
+
+FUNCOES QUE ENTRARAM (aba BF26)
+1. Busca de jogadores com filtros combinados: nome por pedaco sem
+   diferenciar acento/maiuscula, posicao (Todas/G/L/Z/M/A), idade
+   minima e maxima, overall minimo e caixa "So meu time". Resultado
+   ordenado por overall, com time atual, contusao e suspensao;
+   a tela mostra ate 1.000 e informa o total achado.
+2. Comprar forcado: botao "Comprar forcado p/ meu time" move o
+   jogador selecionado (da busca ou do elenco) para o elenco do time
+   do jogador, sem descontar dinheiro de ninguem. Sai da lista squad
+   da origem, entra na lista squad do destino, limpa
+   loaned/loanedFromTeam/loanExpiration, transferListed,
+   listedForLoan, titular, fieldPositionIndex e benchPositionIndex,
+   e apaga o nome dele de captainName/cornerTakerName/
+   freeKickTakerName/false9PlayerName do time de origem se estiver
+   la. Salario e contrato sao mantidos. Jogador que ja esta no meu
+   time e recusado.
+3. Presets de um clique no jogador selecionado: "Overall 99",
+   "Curar contusao" (zera injured, injuryGames, injurySeverity e
+   injuryReturnDate) e "Tirar suspensao" (zera suspensionGames,
+   yellowCardCount e expelled). A tela avisa se nao havia lesao ou
+   suspensao para limpar.
+4. Edicao em lote no elenco do time selecionado: overall de todos e
+   idade de todos usando os valores dos campos overall/idade da
+   tela, "Curar todo o elenco" e "Tirar suspensao do elenco",
+   informando quantos foram afetados.
+5. Salvar continua sempre em copia nova com backup do destino;
+   gravar por cima do save original aberto e recusado com aviso.
+
+FUNCOES QUE FICARAM FORA E POR QUE
+- Codigos secretos digitados (god, killplayer etc.): nao entraram;
+  os presets sao botoes com nome claro. Kill/ban/kick de proposito
+  tambem ficaram fora: nao foram pedidos nesta etapa.
+- Editar nome, posicao, nacionalidade, estrela, passe e salario do
+  jogador: nao pedidos nesta etapa; os campos existem no save
+  (nome, posicao, nacionalidade, estrela, craque, topWorld,
+  savedMarketValue/askingPrice, salary) e podem entrar depois.
+- Comprar para time escolhido qualquer: o destino e sempre o time
+  do jogador, como pedido. Historico de transferencias
+  (playerTransferHistory/clubRecordTransfers) nao e atualizado pelo
+  comprar forcado; e transferencia forcada fora do mercado do jogo.
+
+TESTE EM COPIA DO SAVE DO USUARIO (aqui, save original intacto)
+- Busca "vitinha" posicao M idade 20-30 overall minimo 60: 1 achado,
+  Vitinha, PSG, overall 65, 26 anos. Busca so meu time: 26.
+  Busca atacantes A 14-30 overall minimo 60: 12, topo Lamine Yamal
+  64 (Barcelona). Busca "shane lutu": 1, lesionado, FC Ahau.
+- Comprar forcado Vitinha PSG -> MEU TIME': elenco PSG 24 -> 23,
+  Praia 26 -> 27; caixa da raiz 10.000.000, dinheiro do Praia
+  3.000.000 e dinheiro do PSG 21.000.000 intactos.
+- Preset overall 99 no Vitinha conferido; curar contusao no unico
+  lesionado do save (Shane Lutu) conferido; tirar suspensao sem
+  suspenso neste save (campos zerados; funcao conferida no teste
+  automatizado com suspensao/cartao/expulsao preenchidos).
+- Lote no Praia: overall 80 em 27, idade 20 em 27, curados 0,
+  suspensoes limpas 0.
+- Copia gravada com 2.680.060 bytes, MD5
+  3d9f61bc3327afa24d8275680b274f1a. Releitura: 3.240 times, 77.192
+  jogadores, Praia com 27 e PSG com 23; Vitinha (um de 4 no save)
+  agora no Praia com overall 80 e idade 20 apos o lote, sem lesao e
+  sem suspensao; Shane Lutu curado; elenco do Praia 27/27 com
+  overall 80 e idade 20.
+- Save original intacto: MD5 a4fae262982a4dffff50743db39c91c1 antes
+  e depois.
+- Testes automatizados: 13 de 13 passaram (Bf26SaveServiceTest 5,
+  Bf26EditorPanelTest 2, BrasfootPresenterTest 6), incluindo busca,
+  comprar forcado, presets e lote na tela e no servico.
+
+PROGRAMAS REGERADOS (mesmo processo da etapa 2)
+- ~/workspace/your_files/brasfoot-save-editor-bf26.jar
+  15.103.995 bytes, MD5 086beffb2c4d947807b0b1e1fa1e6a34.
+- ~/workspace/your_files/brasfoot-save-editor-bf26.exe
+  15.168.507 bytes, MD5 61e7c2c3c27f4304584010f55af0e5c0.
+- 479 entradas, integridade do zip OK, classes novas presentes
+  (busca/comprar forcado). O JAR iniciou aqui ate a parte grafica
+  (sem tela neste ambiente), como esperado. Requer Java 17 no PC.
+
+PENDENCIAS HONESTAS DA ETAPA 3
+- A copia editada ainda nao foi aberta dentro do jogo BF26 no PC do
+  usuario; aqui foi releitura pelo proprio editor. So o teste no
+  jogo confirma de verdade, inclusive se o jogo aceita o jogador
+  transferido fora do mercado sem estranhar contrato/elenco.
+  Testar sempre numa copia do save.
+- A janela completa ainda nao foi vista aberta com tela; o painel
+  foi testado headless.
+- Save de outra versao do BF26 pode precisar regenerar as classes
+  espelho com tools/bf26/generate_mirror.py a partir desse save.

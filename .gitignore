@@ -1,0 +1,54 @@
+# Maven
+target/
+*.log
+
+# IDEs
+.idea/
+*.iml
+.eclipse/
+.classpath
+.project
+.settings/
+.vscode/
+
+# Logs e Temporarios
+spring-shell.log
+logs/
+fatjar_temp/
+temp/
+build/
+
+# Arquivos do Jogo/Backups
+*.s22
+*.bak
+
+# Ignorar JARs na raiz, mas permitir na lib
+*.jar
+!lib/*.jar
+!editor-final.jar
+
+# IDE
+.factorypath
+
+# Gerenciamento de ambiente
+.flox/
+
+# Classes decompiladas do jogo
+brasfoot_files/
+
+# Saves, extracted game installations and local analysis material
+/brasfoot-files/
+/brasfoot-next/
+/game/
+*.info
+
+# Build outputs and packaged runtimes
+/target/
+/dist/
+*.tmp
+
+# Saves e arquivos do jogo (nunca versionar)
+*.sav
+*.sbck
+*.info
+brasfoot26.exe

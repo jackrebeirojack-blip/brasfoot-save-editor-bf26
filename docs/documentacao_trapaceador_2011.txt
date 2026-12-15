@@ -1,0 +1,311 @@
+DOCUMENTACAO - SUPER HACK TRAPACEADOR BRASFOOT 2011
+Data: 15/12/2026
+
+ANALISE PARADA, SEM EXECUTAR
+O programa nao foi executado e nenhum arquivo original foi alterado.
+A leitura foi feita so nos bytes do exe: cabecalho PE, metadados .NET
+(tabelas de tipos/metodos/campos), textos internos (#US/#Strings),
+recursos e codigo IL dos metodos (a linguagem intermediaria do .NET,
+que da para ler sem rodar). Onde o texto original tem acento, aqui
+ele aparece sem acento, seguindo o padrao dos outros documentos;
+nomes de codigo e de comandos estao copiados como estao no exe.
+
+Arquivo analisado: Super_Hack_Trapaceador_4_xybz.exe
+Tamanho: 126.976 bytes (124 KB). MD5 9c9354bec54279c8c66dde84c4d4e023.
+
+1. O QUE E O PROGRAMA
+- Nome interno: "Super Hack Trapaceador.exe"; produto "Super Hack
+  Trapaceador Brasfoot"; descricao "Super Hack Brasfoot Trapaceador
+  2011"; titulo da janela "Super Hack Trapaceador para Brasfoot 2011
+  by @mundobf". Copyright 2011.
+- Divulgacao na tela: "Mundo Brasfoot - Simplesmente Assim!",
+  "Acesse e baixe o melhor para seu Brasfoot!", link
+  "www.MUNDOBRASFOOT.net" e "Deixem suas sugestoes aqui!" (abre
+  http://www.mundobrasfoot.net/2011/07/super-hack-trapaceador-brasfoot-2011.html#comments).
+- Versao: a tela diz "Versao 1.8 Pre-Release do Super Hack
+  Trapaceador", mas a versao interna do arquivo/assembly e 1.5.1.0.
+  Os dois numeros nao batem; e o que esta gravado no exe.
+- Epoca: data de compilacao gravada no PE 19/09/2011. O caminho do
+  arquivo de depuracao gravado dentro dele e
+  D:\Documents\Visual Studio 2005\Projects\Brasfoot\Editar Sav
+  Brasfoot 2011\Editar Sav Brasfoot 2011\obj\Debug\Super Hack
+  Trapaceador.pdb - ou seja, compilacao de depuracao (Debug), nao
+  versao final otimizada.
+- Tecnologia: Visual Basic .NET com Windows Forms, .NET Framework
+  2.0 (runtime v2.0.50727). Referencias: mscorlib 2.0,
+  Microsoft.VisualBasic 8.0, System.Windows.Forms 2.0, System 2.0,
+  System.Drawing 2.0. E um PE32 grafico para Windows, 4 secoes,
+  2 telas (Form1 = busca, Form2 = "Editar Jogador"), 233 metodos
+  no total, a maioria gerada pelo designer (botoes, rotulos etc.).
+  Nao tem ofuscacao: nomes de metodos e textos estao legiveis
+  (GetNome, getTimes, salva, exeCdg_Click, pointerPlayer...).
+
+2. QUE JOGO/SAVE ELE RECONHECIA
+- Jogo: Brasfoot 2011 (de PC). Save com extensao .s11.
+- Como localizava: o usuario clicava em "Selecionar jogo salvo
+  para editar..." e abria a janela de escolher arquivo ja na pasta
+  C:\Brasfoot2011\Sav\, com filtro "Arquivos de Jogo Salvo (*)|*.s11"
+  (tambem aceitava "Todos Arquivos|*.*"). Depois de escolher, o
+  botao passava a mostrar o caminho + " - Clique para selecionar
+  outro...".
+- Nao ha nenhuma conferencia de cabecalho/assinatura do save no
+  codigo: ele confia na extensao e nas posicoes fixas. Se o arquivo
+  for outro, o erro aparece como "Erro ao abrir seu sav! Tente em
+  outro! Erro: " + mensagem do sistema. Sem save escolhido, a busca
+  avisa "Selecione um jogo salvo antes!".
+- Formato do save, pelo que o codigo le (evidencia direta no IL):
+  arquivo binario de registros de tamanho fixo, numeros inteiros
+  little-endian (BinaryReader.ReadInt32/ReadInt64), sem compressao
+  e sem serializacao de objetos. Posicoes usadas:
+  * byte 300: inteiro com a quantidade de times do usuario
+    (quantos times ele lista no campo "Time:"); a partir do byte
+    304 vem a lista dos IDs desses times, um inteiro de 4 em 4
+    bytes. O vetor interno timesID tem tamanho 8, entao o programa
+    foi feito pensando em no maximo 7-8 times do usuario.
+  * byte 5356: inteiro usado como total de jogadores (a barra de
+    progresso vai ate esse total + 1 e a varredura le total - 1
+    registros de jogador).
+  * byte 5640: comeco dos jogadores. Cada jogador ocupa 280 bytes,
+    um atras do outro.
+  * Depois dos jogadores: 5640 + (total - 1) x 280 + 4 e o comeco
+    dos times; cada time ocupa 736 bytes e o nome do time fica no
+    comeco do registro. Ele so le o nome do time, nao edita time.
+  * Nome (jogador e time): 1 byte com o tamanho, seguido dos bytes
+    do nome, em codificacao antiga de 1 byte por letra. O metodo
+    GetNome traduz na mao os bytes acentuados (192-195, 199, 201,
+    224-227, 231, 233 etc. viram A com acento, C cedilha etc.) e o
+    resto passa pelo byte direto.
+- Registro do jogador (280 bytes), campos que ele usa, com a
+  posicao dentro do registro (evidencia: leituras/escritas no IL):
+  * +0   nome (1 byte de tamanho + letras)
+  * +20  estrela: inteiro; na busca, valor > 200 mostra icone de
+         estrela e o filtro "Somente Jogadores Estrelas" descarta
+         quem tem valor < 200; na tela de edicao, caixa marcada
+         grava 256 e desmarcada grava 0, e ele le como estrela se
+         valor > 250. (Os limites 200/250/256 sao do codigo dele;
+         o significado exato no jogo nao da para confirmar sem o
+         save de 2011.)
+  * +24  idade (inteiro)
+  * +28  nacionalidade (inteiro, indice numa lista fixa de 202
+         paises dentro do programa, de "Afeganistao" a "Zimbabue";
+         Brasil e o indice 29)
+  * +32  clube (inteiro, ID do time; e o campo que o "Comprar"
+         troca)
+  * +36  posicao (0 Goleiro, 1 Lateral, 2 Zagueiro, 3 Meio Campo,
+         4 Atacante)
+  * +40  forca (inteiro)
+  * +44  lado (0 Direita/"D", 1 Esquerda/"E")
+  * +56  salario (inteiro de 8 bytes)
+  * +64  passe (inteiro de 8 bytes; valor do jogador)
+  * +92  caracteristica 1 (inteiro, indice de 0 a 13)
+  * +96  caracteristica 2 (inteiro, indice de 0 a 13)
+  * +108 contusao (inteiro de 8 bytes na leitura; botao do medico
+         so fica ativo se for diferente de 0)
+  * +120 energia (inteiro)
+  * +144 campo ligado a suspensao/cartao (inteiro de 8 bytes; ver
+         advogado abaixo)
+  * +188 campo ligado a suspensao (inteiro de 8 bytes na leitura;
+         advogado/ban/kick escrevem nele)
+  * +256 campo zerado pelo "Comprar" (inteiro de 4 bytes; o codigo
+         nao diz o que e - inferencia: provavelmente contrato,
+         emprestimo ou algo que precisava limpar ao trocar de
+         clube; nao confirmado)
+  As caracteristicas (0 a 13): Colocacao, Def. penalti, Reflexo,
+  Saida gol, Armacao, Cabeceio, Cruzamento, Desarme, Drible,
+  Finalizacao, Marcacao, Passe, Ressistencia (escrito assim mesmo,
+  com dois s), Velocidade. Na lista aparecem abreviadas:
+  Col/Def/Ref/Sai/Arm/Cab/Cru/Des/Dri/Fin/Mar/Pas/Res/Vel.
+
+3. O QUE ELE EDITAVA
+A tela principal tem duas abas: "Jogadores" (funcionando) e "Times",
+que so mostra "Em Breve funcionalidades para editar os times!" -
+editar time/clube nunca entrou nesta versao. Nao ha edicao de
+dinheiro do clube, estadio, tecnico nem calendario em lugar nenhum
+do codigo: e tudo jogador, um de cada vez.
+
+3.1 Busca de jogadores ("Buscar jogadores" / "Opcoes de busca")
+Filtros, todos com opcao "Qualquer" no fim da lista:
+- "Nome:" texto livre (comparacao exata com o nome do jogador,
+  nao e busca por pedaco do nome).
+- "Posicao:" Goleiro/Lateral/Zagueiro/Meio Campo/Atacante.
+- "Caracteristica 1:" e "Caracteristica 2:" as 14 da lista acima.
+- "Idade:" faixas "16..25", "26..36", "37>".
+- "Forca:" faixas "1..10", "11..30", "31..50", "51..100".
+- "Nacionalidade:" os 202 paises.
+- "Lado:" Direita/Esquerda.
+- Caixa "Somente Jogadores Estrelas".
+Resultado numa lista com colunas Nome, Clube, Posicao, L, F
+(forca), I (idade), Caract., Endereco, Nacionalidade. "Endereco"
+e a posicao em bytes do jogador dentro do save, mostrada na tela
+e usada depois para comprar/editar. Estrela ganha icone na lista.
+Detalhe do codigo: as faixas tem as bordas um pouco tortas (ex.:
+"16..25" na verdade deixa passar 26, porque o corte e idade > 26;
+"1..10" de forca deixa passar 11). E defeito dele, registrado
+como evidencia, nao como regra do jogo.
+
+3.2 Comprar ("Comprar", com o campo "Time:" ao lado)
+- Pega o jogador selecionado na lista e o time escolhido no campo
+  "Time:" (um dos times do usuario lidos do save) e grava direto:
+  o ID desse time no campo clube (+32) do jogador e 0 no campo
+  +256. Avisa "Jogador comprado com sucesso!". Sem selecao, avisa
+  "Selecione um jogador para comprar!".
+- Nao mexe em dinheiro nenhum: nao desconta passe, nao paga
+  salario, nao confere elenco cheio. E transferencia forcada,
+  de graca, para o time do usuario.
+
+3.3 Editar jogador (botao "Editar" ou clique duplo na lista;
+janela "Editar Jogador")
+Sem jogador selecionado: "Nenhum jogador selecionado".
+Campos editaveis e gravados pelo botao "Salvar" ("Cancelar" fecha
+sem gravar):
+- Nome (texto; gravado com 1 byte de tamanho + letras + zeros de
+  preenchimento ate a posicao 23 do registro).
+- Idade (so numeros, ate 2 digitos), Forca (so numeros, ate 3
+  digitos), Energia (so numeros, ate 3 digitos).
+- Posicao, Caracteristica 1, Caracteristica 2, Lado,
+  Nacionalidade (listas iguais as da busca).
+- Caixa "Estrela" (marcada grava 256 no campo +20; desmarcada, 0).
+- "Passe:" e "Salario:" - na tela aparecem divididos por 10.000
+  (ele corta os 4 ultimos zeros ao mostrar e acrescenta "0000" ao
+  gravar; campo de ate 8 digitos). Ou seja, o usuario digitava o
+  valor em dezenas de milhar. Se o valor original nao terminasse
+  em 0000, essa ida e volta arredondava o valor sem avisar.
+Botoes de acao imediata na mesma janela (gravam na hora, sem
+esperar o "Salvar"):
+- "Medico - Recuperar de contusao" (com acento no exe): zera o
+  campo +108 (contusao). So fica
+  ativo se o jogador estiver contundido (campo diferente de 0).
+  Se der erro: "Medico falhou!!".
+- "Advogado - Entrar com recurso": zera o campo +188 e, se o
+  campo +144 for multiplo de 3, diminui ele de 1. So fica ativo
+  se +188 for diferente de 0 ou +144 for multiplo de 3. Se der
+  erro: "Advogado falhou!!". Inferencia: +188/+144 sao suspensao
+  por cartao/expulsao; o codigo nao nomeia os campos, so o texto
+  do botao indica o sentido.
+
+3.4 Codigos secretos (campo de texto + botao "Usar codigo")
+Digitando o codigo e clicando, ele aplica na hora no jogador
+aberto e avisa "Codigo executado com sucesso", "Codigo falhou!!"
+ou "Codigo errado ou inexistente". Os codigos que existem no
+codigo (evidencia direta, com o que cada um grava):
+- "god" ou "godplayer": idade 16 (+24), forca 100 (+40),
+  energia 100 (+120), estrela 256 (+20). E o preset "jogador
+  perfeito".
+- "killplayer": idade 99, forca 0, energia 0.
+- "banplayer": grava 999 no campo +188 (suspensao gigante, na
+  pratica tira o jogador de jogo).
+- "kickplayer": grava 1 no campo +188 (suspensao curta).
+- "fuckplayer": grava o numero 1088680672 nos 4 primeiros bytes
+  do campo +108 (contusao). Inferencia: e um valor absurdo de
+  proposito, para deixar o jogador contundido por muito tempo;
+  o efeito exato no jogo nao da para confirmar sem o save/jogo.
+
+4. COMO ELE GRAVAVA (EVIDENCIA X INFERENCIA)
+Evidencia direta no codigo:
+- Gravava por cima do proprio save, no lugar: abria o mesmo
+  arquivo com FileStream em modo Open (leitura e escrita) e usava
+  BinaryWriter escrevendo so os bytes dos campos alterados, nas
+  posicoes fixas. Nao reescrevia o arquivo inteiro.
+- Nao fazia backup: nao existe no programa nenhuma chamada de
+  copiar arquivo, criar copia, renomear ou apagar. Se gravasse
+  errado, o save original se perdia.
+- Nao pedia confirmacao antes de gravar (comprar, medico,
+  advogado e codigos gravam no clique; a edicao grava no
+  "Salvar"). As mensagens de sucesso vem depois da gravacao.
+- Valores fixos nos atalhos: estrela 256/0, medico/advogado
+  zerando campos, codigos com os numeros da lista acima, comprar
+  zerando +256. Na edicao manual, grava o que foi digitado, sem
+  conferir faixa (forca/energia aceitam ate 999 pelos 3 digitos;
+  idade ate 99).
+- Passe/salario gravados como inteiro de 8 bytes com "0000"
+  acrescentado ao texto digitado (multiplicacao por 10.000).
+- Nome gravado byte a byte a partir do texto, sem converter
+  acentos de volta com tabela (escreve o codigo do caractere
+  direto); nome comprido demais invadiria os campos seguintes,
+  porque nao ha corte de tamanho visivel no codigo de gravar.
+Inferencia (provavel, mas nao confirmada sem o jogo/save):
+- O campo +256 zerado no comprar e os campos +144/+188 do
+  advogado/ban/kick sao, pelo contexto, contrato/emprestimo e
+  suspensao. O programa nao nomeia nenhum deles.
+- Como ele so trocava bytes no lugar, o jogo provavelmente
+  aceitava o save editado sem reclamar de tamanho/checksum -
+  nao ha nenhum calculo de checksum no programa. Se o Brasfoot
+  2011 conferia alguma coisa, nao e visivel daqui.
+
+5. O QUE APROVEITAR COMO IDEIA NO EDITOR BF26
+O editor BF26 ja le o save .sav (GZIP + serializacao Java,
+GameData) e expoe resumo e dinheiro; falta a tela de edicao.
+Ideias do Trapaceador que se aplicam, como conceito (nao como
+codigo nem posicao de byte):
+- Busca de jogadores no save inteiro com filtros combinados
+  (nome, posicao, idade, forca/overall, nacionalidade, lado,
+  caracteristica, somente estrelas) e lista de resultado com
+  clube atual. No BF26 sao 77.192 jogadores, entao busca com
+  filtro e barra de progresso faz ainda mais sentido; corrigir
+  as bordas das faixas e buscar nome por pedaco, nao exato.
+- "Comprar" forcado: mover o jogador selecionado para o time do
+  usuario com um clique, sem passar pelo mercado do jogo. No
+  BF26 isso e trocar o jogador de elenco (Team.squad) em vez de
+  trocar um ID, e decidir o que fazer com contrato/salario -
+  o Trapaceador simplesmente zerava um campo; aqui vale mostrar
+  e deixar escolher, ou manter salario/passe como estao.
+- Tela de editar jogador com os mesmos campos que o BF26 tiver
+  (nome, idade, posicao, overall/forca, nacionalidade, estrela,
+  salario, passe/valor, energia/condicao se existir no save),
+  com listas fechadas onde o valor e indice (posicao,
+  caracteristica, pais) em vez de numero solto.
+- Presets de um clique, no estilo dos codigos: "jogador
+  perfeito" (forca/overall maximo, idade jovem, energia cheia,
+  estrela), recuperar de contusao, tirar suspensao. Como botoes
+  com nome claro, nao como codigo secreto digitado - e, se
+  quiser manter a brincadeira, aceitar tambem os codigos
+  antigos (god, killplayer etc.) como atalho opcional.
+- Edicao em lote a partir da busca (o Trapaceador nao tinha,
+  era um por vez): aplicar preset/forca/idade em todos os
+  filtrados ou no elenco inteiro. E o passo natural seguinte
+  a ideia dele, util com elenco de 26 e 3.240 times.
+- Mostrar passe/salario em unidade curta (mil/milhao) na tela,
+  mas sem o truque de cortar zeros que arredondava o valor:
+  mostrar formatado e gravar o numero exato.
+O que NAO se aplica / nao copiar:
+- Posicoes fixas de byte, registros de 280/736 bytes, lista de
+  202 paises e indices de caracteristica: sao do save .s11 de
+  2011. No BF26 os campos vem dos objetos (GameData, Team,
+  PlayerInfo), com nome, posicao, overall, idade, nacionalidade
+  ja legiveis.
+- Gravar por cima sem backup e sem confirmacao: o editor BF26
+  ja faz o certo (copia nova com backup, recusa gravar por cima
+  do original). Manter assim.
+- Aba de times vazia ("Em Breve..."): no BF26, editar time
+  (dinheiro do clube etc.) ja esta no alcance da leitura atual;
+  nao repetir a promessa sem entregar.
+- Nome com 1 byte de tamanho e acento na mao: no BF26 o nome e
+  texto Java normal, sem esse limite.
+
+6. LIMITACOES DESTA ANALISE
+- Nada foi executado: comportamento de tela, ordem exata dos
+  cliques e mensagens foram lidos do codigo e dos textos, nao
+  vistos rodando. Travamentos e defeitos de uso nao aparecem
+  numa analise parada.
+- Nao ha save .s11 de 2011 nem o jogo aqui para testar: os
+  significados de +20 (estrela), +108, +144, +188 e +256 sao
+  inferidos dos botoes/codigos que mexem neles. Os deslocamentos
+  e valores gravados sao evidencia do codigo; o efeito dentro
+  do jogo, nao.
+- A lista de paises/caracteristicas e os limites (200/250/256)
+  sao os que o autor do Trapaceador usou; podem nao ser
+  exatamente os do Brasfoot 2011.
+- Recursos visuais (icone, imagem da estrela) foram so
+  inventariados pelos nomes internos (ImageList1_Bitmap4 etc.),
+  nao abertos como imagem.
+- Versao da tela (1.8 Pre-Release) e versao interna (1.5.1.0)
+  divergem; nao da para saber, so pelo exe, qual numero o autor
+  considerava o oficial.
+
+RESUMO DE UMA LINHA
+Editor de jogador do Brasfoot 2011 (.s11): buscava jogador no
+save inteiro com filtros, comprava de graca para o time do
+usuario, editava nome/idade/forca/energia/posicao/lado/
+nacionalidade/caracteristicas/estrela/passe/salario, curava
+contusao, tirava suspensao e tinha codigos secretos (god e
+outros), gravando bytes direto no save original, sem backup.
