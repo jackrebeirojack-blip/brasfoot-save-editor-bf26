@@ -1,5 +1,7 @@
 # Brasfoot Save Editor BF26
 
+> 🙏 **Projeto derivado do programa original:** este editor é baseado no [**Brasfoot Save Editor** de **leonifrazao**](https://github.com/leonifrazao/brasfoot-save-editor) ([releases do original](https://github.com/leonifrazao/brasfoot-save-editor/releases)), usando a base **v1.3.1** dele. O acréscimo deste projeto é o caminho BF26 (save `.sav`), a aba de edição BF26 e as funções inspiradas no Trapaceador. Todo o crédito pela base é do autor original.
+
 Editor de saves do Brasfoot para computador, com dois caminhos de leitura:
 
 - **Save `.s22`** do Brasfoot 22/23 e do Real Brasfoot 2026 (formato Kryo, classes `best.*` carregadas do `.exe`/`.jar` do jogo selecionado pelo usuário).
@@ -64,7 +66,11 @@ O gerador das classes espelho do BF26 fica em `tools/bf26/generate_mirror.py`. S
 
 ## Créditos
 
-Este projeto é baseado no **brasfoot-save-editor** original, editor de saves `.s22` do Brasfoot. O caminho BF26 (`.sav`), a aba de edição BF26 e as funções inspiradas no Trapaceador foram adicionados aqui. O jogo Brasfoot e o BF26 pertencem aos seus respectivos autores; este repositório não inclui arquivos do jogo nem saves.
+Este projeto é derivado do [**Brasfoot Save Editor** original, de **leonifrazao**](https://github.com/leonifrazao/brasfoot-save-editor), editor de saves `.s22` do Brasfoot. A base utilizada aqui é a **v1.3.1** do programa original — veja o [repositório do original](https://github.com/leonifrazao/brasfoot-save-editor) e as [releases do original](https://github.com/leonifrazao/brasfoot-save-editor/releases).
+
+O que foi adicionado neste projeto: o caminho BF26 (save `.sav`), a aba de edição BF26 e as funções inspiradas no Super Hack Trapaceador. Todo o resto — o editor `.s22`, o Live Editor e a interface — vem do trabalho do autor original, a quem vão os créditos.
+
+O jogo Brasfoot e o BF26 pertencem aos seus respectivos autores; este repositório não inclui arquivos do jogo nem saves.
 
 ## Licença
 
