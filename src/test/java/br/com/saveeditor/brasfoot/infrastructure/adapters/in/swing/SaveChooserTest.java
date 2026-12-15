@@ -62,6 +62,24 @@ class SaveChooserTest {
     }
 
     @Test
+    void libraryChooserAcceptsFilesAndDirectories() throws Exception {
+        Path gameDirectory = Files.createDirectory(tempDirectory.resolve("BF26"));
+        Path exe = Files.createFile(gameDirectory.resolve("brasfoot26.exe"));
+        Path zip = Files.createFile(tempDirectory.resolve("BF26.zip"));
+        Path jar = Files.createFile(tempDirectory.resolve("Brasfoot.jar"));
+        Path text = Files.createFile(tempDirectory.resolve("leiame.txt"));
+
+        JFileChooser chooser = SwingMainWindow.createLibraryChooser(tempDirectory);
+        assertEquals(JFileChooser.FILES_AND_DIRECTORIES, chooser.getFileSelectionMode());
+        assertFalse(chooser.isAcceptAllFileFilterUsed());
+        assertTrue(chooser.getFileFilter().accept(gameDirectory.toFile()));
+        assertTrue(chooser.getFileFilter().accept(exe.toFile()));
+        assertTrue(chooser.getFileFilter().accept(zip.toFile()));
+        assertTrue(chooser.getFileFilter().accept(jar.toFile()));
+        assertFalse(chooser.getFileFilter().accept(text.toFile()));
+    }
+
+    @Test
     void updatesDirectoryWhenAnotherLibraryLoads() throws Exception {
         Path firstDirectory = Files.createDirectory(tempDirectory.resolve("Primeira instalação"));
         Path secondDirectory = Files.createDirectory(tempDirectory.resolve("Segunda instalação"));

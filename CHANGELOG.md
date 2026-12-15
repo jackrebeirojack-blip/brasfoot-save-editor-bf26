@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1-bf26 — Correção do "Selecionar Brasfoot" no modo Normal
+
+- "Selecionar Brasfoot" agora aceita arquivo **e pasta**: o `brasfoot26.exe` solto (mesmo renomeado), a pasta do jogo BF26, a pasta pai com `BF26/` dentro e o zip do pacote são reconhecidos como BF26, sem exigir classes `best.*`.
+- Ao reconhecer o BF26, o editor mostra aviso claro, identifica a sessão e vai para a aba **BF26**, orientando abrir o save `.sav`.
+- Arquivo que não é nenhum dos dois jogos mostra erro claro explicando o que selecionar, em vez de simplesmente não abrir.
+- Live Editor avisa que é só para o Brasfoot antigo (`.s22`) e que o BF26 usa o modo Normal; tentar conectar com o BF26 selecionado mostra esse aviso.
+- Caminho clássico `.s22` mantido intacto.
+
 ## 1.0.0-bf26 — Editor BF26 com funções do Trapaceador
 
 - Aba **BF26** completa: resumo da carreira, busca de times, tabela de times e elenco lado a lado.

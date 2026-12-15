@@ -291,3 +291,69 @@ PENDENCIAS HONESTAS DA ETAPA 3
   foi testado headless.
 - Save de outra versao do BF26 pode precisar regenerar as classes
   espelho com tools/bf26/generate_mirror.py a partir desse save.
+
+ETAPA 4 - CORRECAO DO "SELECIONAR BRASFOOT" NO MODO NORMAL (15/12/2026)
+
+RELATO DO USUARIO NO PC
+- Programa funcionou e o save BF26 abriu/editou.
+- No modo Normal, ao ir em "Selecionar Brasfoot", nao abria/nao
+  reconhecia o jogo. Live Editor tambem nao abriu.
+
+CAUSA ENCONTRADA NO CODIGO
+- O seletor de "Selecionar Brasfoot" era um JFileChooser comum, so
+  arquivos (sem aceitar pasta), sem filtro e sem titulo explicando
+  o que selecionar.
+- O reconhecimento BF26 so aceitava o nome exato brasfoot26.exe ou
+  zip com serialization-config.json. Pasta do jogo, pasta pai com
+  BF26/ dentro e exe renomeado caiam no caminho antigo, que exige
+  .exe/.jar Java com classes best.* e recusava o executavel nativo.
+- Quando reconhecia pelo nome exato, o unico retorno era uma linha
+  pequena na barra de status: parecia que nada tinha acontecido.
+
+CORRECAO
+- Seletor agora aceita arquivo e pasta (FILES_AND_DIRECTORIES), com
+  filtro .exe/.jar/.zip + pastas e titulo "Selecionar Brasfoot
+  (BF26: exe, pasta ou zip; antigo: exe/jar)".
+- Bf26SaveService.isBf26GamePackage reconhece: brasfoot26.exe solto,
+  exe renomeado pelos marcadores internos (GameData + outros, so
+  leitura de bytes, sem executar), pasta do jogo com brasfoot26.exe
+  e/ou META-INF/native-image/serialization-config.json com
+  GameData/Team/Player/Coach, pasta pai contendo BF26/, e zip do
+  pacote com config ou brasfoot26.exe.
+- Ao reconhecer BF26: aviso claro em janela, sessao identificada
+  como BF26, aba BF26 trazida a frente e instrucao de abrir o .sav.
+  Pasta de instalacao passa a ser a pasta real do jogo.
+- Arquivo que nao e nenhum dos dois: erro claro explicando o que
+  selecionar para BF26 e para o Brasfoot antigo, com o detalhe.
+- Caminho antigo .s22 (exe/jar com best.*) mantido sem mudanca de
+  validacao.
+- Live Editor: tela inicial e painel do Live avisam que Live e so
+  para o Brasfoot antigo (.s22, processo Java) e que o BF26 usa o
+  modo Normal abrindo o .sav. Se o BF26 ja foi selecionado, tentar
+  conectar no Live mostra esse aviso e nao tenta conectar.
+
+TESTES DESTA ETAPA
+- Simulacao real, so leitura, sem executar exe: zip do pacote
+  BF26 reconhecido; pasta extraida BF26 reconhecida; pasta pai
+  reconhecida apontando para BF26/; brasfoot26.exe solto
+  reconhecido; copia renomeada do exe real reconhecida pelos
+  marcadores; arquivo invalido recusado. Seletor conferido
+  headless: modo arquivo+pasta, aceita pasta/exe/zip, recusa .txt.
+- Testes automatizados: 14 de 14 passaram (Bf26SaveServiceTest 6,
+  incluindo o novo teste de reconhecimento; Bf26EditorPanelTest 2;
+  BrasfootPresenterTest 6). SaveChooserTest ganhou teste do seletor,
+  mas nao rodou aqui por falta do jar mockito-junit-jupiter no
+  ambiente; o seletor foi conferido pela simulacao headless acima.
+- Programas regerados: jar 15.106.730 bytes, MD5
+  15468e44fe8f1e01893166aab8743a18; exe 15.171.242 bytes, MD5
+  fc0a99649ee5a95fd34b00b8fed9ab57. 480 entradas, integridade OK.
+  JAR iniciou aqui ate a parte grafica (sem tela), como esperado.
+- Save original do usuario intacto: MD5
+  a4fae262982a4dffff50743db39c91c1 antes e depois.
+
+PENDENCIAS HONESTAS DA ETAPA 4
+- Confirmacao final e no PC do usuario: selecionar o BF26 pelo
+  botao, ver o aviso e abrir o .sav. Aqui foi simulacao com os
+  arquivos reais e teste headless, sem janela de verdade.
+- Live no BF26 continua nao existindo, por desenho: e do caminho
+  antigo. Agora a tela explica isso em vez de simplesmente nao abrir.

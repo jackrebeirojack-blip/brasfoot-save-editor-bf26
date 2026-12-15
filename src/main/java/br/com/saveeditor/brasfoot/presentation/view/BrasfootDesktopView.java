@@ -24,6 +24,16 @@ public interface BrasfootDesktopView {
     default void showBf26Save(Bf26SaveSummary summary, Path sourcePath) {
     }
 
+    /** Jogo BF26 reconhecido em "Selecionar Brasfoot": avisar e ir para a aba BF26. */
+    default void showBf26GameRecognized(Path gamePath, String message) {
+        showStatus(message);
+    }
+
+    /** Aviso claro para o usuário (não é erro). */
+    default void showInfo(String title, String message) {
+        showStatus(message);
+    }
+
     void showEditHistory(SaveEdit.HistoryStatus history);
 
     void showSaveWritten(Path outputPath);

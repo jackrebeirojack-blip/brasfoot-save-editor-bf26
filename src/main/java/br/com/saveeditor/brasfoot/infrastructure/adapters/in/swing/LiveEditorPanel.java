@@ -34,7 +34,9 @@ final class LiveEditorPanel extends JPanel {
         this.openCareer = openCareer;
         setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
 
-        JLabel label = new JLabel("Processo do Brasfoot");
+        JLabel label = new JLabel("<html>Processo do Brasfoot antigo (.s22)<br>"
+                + "O BF26 não aparece aqui: ele é executável nativo. "
+                + "Para o BF26, use o modo Normal e abra o save .sav.</html>");
         label.setLabelFor(processes);
         processes.setPrototypeDisplayValue(new LiveJavaProcesses.JavaProcess(99999, Path.of("javaw.exe"), "Brasfoot"));
         JPanel selection = new JPanel(new BorderLayout(8, 0));
@@ -88,7 +90,9 @@ final class LiveEditorPanel extends JPanel {
                     var running = get();
                     processes.setModel(new DefaultComboBoxModel<>(running.toArray(LiveJavaProcesses.JavaProcess[]::new)));
                     if (previous != null && running.contains(previous)) processes.setSelectedItem(previous);
-                    setBusy(false, running.isEmpty() ? "Abra uma carreira no Brasfoot e atualize a lista." : " ");
+                    setBusy(false, running.isEmpty()
+                            ? "Nenhum Brasfoot antigo (.s22) aberto. O BF26 não usa Live: use Normal e abra o .sav."
+                            : " ");
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
                     setBusy(false, "Busca interrompida.");

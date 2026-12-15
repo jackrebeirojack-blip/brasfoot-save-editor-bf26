@@ -82,6 +82,8 @@ public class BrasfootPresenter {
     private UUID currentSessionId;
     private Path installationDirectory;
     private Path loadedLibrary;
+    private boolean bf26GameSelected;
+    private Path selectedBf26Game;
 
     public BrasfootPresenter(SessionService sessionService,
                                TeamManagementService teamManagementService,
@@ -112,15 +114,37 @@ public class BrasfootPresenter {
     }
 
     public void selectBrasfootLibrary(Path libraryPath) {
-        if (bf26SaveService.isBf26GamePackage(libraryPath)) {
-            installationDirectory = libraryPath.toAbsolutePath().normalize().getParent();
-            view.showStatus("Jogo BF26 reconhecido: " + libraryPath.getFileName()
-                    + ". Abra o save .sav do BF26.");
+        if (libraryPath == null) {
+            view.showError("Selecionar Brasfoot",
+                    "Nenhum arquivo ou pasta foi selecionado. Selecione o brasfoot26.exe, "
+                            + "a pasta do BF26, o zip do BF26, ou o .exe/.jar do Brasfoot antigo (.s22).");
+            return;
+        }
+        Path selected = libraryPath.toAbsolutePath().normalize();
+        if (bf26SaveService.isBf26GamePackage(selected)) {
+            bf26GameSelected = true;
+            selectedBf26Game = selected;
+            loadedLibrary = null;
+            installationDirectory = bf26SaveService.bf26InstallationDirectory(selected);
+            if (currentSessionId != null) {
+                sessionService.close(currentSessionId);
+                currentSessionId = null;
+                view.showSessionClosed();
+                publishHistory();
+            }
+            String name = selected.getFileName() != null
+                    ? selected.getFileName().toString() : selected.toString();
+            String message = "Jogo BF26 reconhecido: " + name
+                    + ". Agora clique em \"Abrir save\" e escolha o save .sav do BF26. "
+                    + "O Live Editor não funciona no BF26; use o modo Normal.";
+            view.showBf26GameRecognized(selected, message);
             return;
         }
         try {
-            if (currentSessionId != null && libraryPath.toAbsolutePath().normalize().equals(loadedLibrary)) return;
+            if (currentSessionId != null && selected.equals(loadedLibrary)) return;
             Path loadedPath = gameLibraryPort.load(libraryPath);
+            bf26GameSelected = false;
+            selectedBf26Game = null;
             loadedLibrary = loadedPath;
             installationDirectory = loadedPath.getParent();
             if (currentSessionId != null) {
@@ -131,8 +155,34 @@ public class BrasfootPresenter {
             }
             view.showStatus("Biblioteca do Brasfoot carregada: " + loadedPath);
         } catch (RuntimeException e) {
-            showError("Falha ao carregar Brasfoot", e);
+            String detail = e.getMessage() != null ? e.getMessage() : e.toString();
+            view.showError("Brasfoot não reconhecido",
+                    "Não reconheci \"" + selected.getFileName() + "\" como Brasfoot.\n\n"
+                            + "Para o BF26, selecione o brasfoot26.exe, a pasta do jogo BF26 "
+                            + "ou o zip do pacote BF26. Depois abra o save .sav no modo Normal.\n\n"
+                            + "Para o Brasfoot antigo, selecione o .exe ou .jar do jogo "
+                            + "(save .s22, classes best.*).\n\n"
+                            + "Detalhe: " + detail);
         }
+    }
+
+    public boolean isBf26GameSelected() {
+        return bf26GameSelected;
+    }
+
+    public Path getSelectedBf26Game() {
+        return selectedBf26Game;
+    }
+
+    /** Aviso do Live quando o jogo selecionado é o BF26; null se pode seguir. */
+    public String liveEditorBf26Warning() {
+        if (!bf26GameSelected) {
+            return null;
+        }
+        return "O Live Editor é só para o Brasfoot antigo (save .s22, processo Java). "
+                + "O BF26 é um executável nativo e não aparece no Live. "
+                + "Para editar o BF26, feche o Live, use o modo Normal e abra o save .sav "
+                + "na aba BF26.";
     }
 
     public Path getInstallationDirectory() {
@@ -163,6 +213,8 @@ public class BrasfootPresenter {
     public record PreparedLiveCareer(String sessionId, Path library, Path source) {}
 
     public void showLiveCareer(PreparedLiveCareer prepared) {
+        bf26GameSelected = false;
+        selectedBf26Game = null;
         loadedLibrary = prepared.library();
         installationDirectory = loadedLibrary.getParent();
         showLoadedSave(prepared.sessionId(), prepared.source());

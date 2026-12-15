@@ -25,7 +25,7 @@ Editor de saves do Brasfoot para computador, com dois caminhos de leitura:
 
 - Abre saves `.s22` locais do Brasfoot 22/23 e do Real Brasfoot 2026, carregando as classes do `.exe`/`.jar` da sua instalação.
 - Edição de times, jogadores, técnicos, ligas, países e calendário, com revisão de alterações, desfazer/refazer e gravação com backup ou em cópia.
-- Modo Live Editor para trabalhar com a carreira aberta no jogo.
+- Modo Live Editor para trabalhar com a carreira aberta no jogo. **Só funciona no caminho clássico `.s22`**; o BF26 é executável nativo e não aparece no Live — para ele, use o modo Normal abrindo o `.sav`.
 
 ## Como baixar
 
@@ -38,11 +38,12 @@ Baixe a versão mais recente na página de **Releases** deste repositório:
 
 ## Como usar (BF26)
 
-1. Baixe o programa em Releases e abra.
-2. Clique em **Abrir save** e escolha o arquivo `.sav` da sua carreira BF26.
-3. A aba **BF26** abre com o resumo e o seu time selecionado.
-4. Faça as alterações e clique em **Salvar cópia…**.
-5. Abra a cópia editada no jogo e confirme que está tudo certo antes de jogar nela.
+1. Baixe o programa em Releases e abra no modo **Normal**.
+2. Em **Selecionar Brasfoot**, escolha o `brasfoot26.exe`, a pasta do jogo BF26 ou o zip do pacote. O editor avisa **"BF26 reconhecido"** e vai para a aba BF26. (Também dá para abrir o `.sav` direto, sem selecionar o jogo.)
+3. Clique em **Abrir save** e escolha o arquivo `.sav` da sua carreira BF26.
+4. A aba **BF26** abre com o resumo e o seu time selecionado.
+5. Faça as alterações e clique em **Salvar cópia…**.
+6. Abra a cópia editada no jogo e confirme que está tudo certo antes de jogar nela.
 
 ## Como compilar
 

@@ -15,7 +15,9 @@ import br.com.saveeditor.brasfoot.util.SeasonCompetitionPlan;
 import br.com.saveeditor.brasfoot.domain.enums.*;
 import javax.swing.*;
 import javax.swing.event.*;
+import javax.swing.filechooser.FileFilter;
 import javax.swing.filechooser.FileNameExtensionFilter;
+import java.io.File;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -215,6 +217,11 @@ public final class SwingMainWindow extends JFrame implements BrasfootDesktopView
     }
 
     void connectLive() {
+        String bf26Warning = presenter.liveEditorBf26Warning();
+        if (bf26Warning != null) {
+            showInfo("Live Editor não funciona no BF26", bf26Warning);
+            return;
+        }
         if (confirmLeavingChanges("Conectar ao Brasfoot")) liveEditor.open();
     }
 
@@ -831,6 +838,21 @@ public final class SwingMainWindow extends JFrame implements BrasfootDesktopView
         tabs.setSelectedComponent(bf26Panel);
     }
 
+    @Override public void showBf26GameRecognized(Path gamePath, String message) {
+        session.setText("Jogo BF26 reconhecido - " + gamePath);
+        session.setToolTipText(session.getText());
+        tabs.setSelectedComponent(bf26Panel);
+        showStatus(message);
+        JOptionPane.showMessageDialog(this, message, "BF26 reconhecido",
+                JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    @Override public void showInfo(String title, String message) {
+        showStatus(message);
+        JOptionPane.showMessageDialog(this, message, title,
+                JOptionPane.INFORMATION_MESSAGE);
+    }
+
     @Override public void showSessionOpened(String id, Path path) {
         openedSave = path;
         bf26Panel.clear();
@@ -1238,12 +1260,41 @@ public final class SwingMainWindow extends JFrame implements BrasfootDesktopView
     private record LiveApplyResult(String fingerprint, RuntimeException saveError) {}
 
     private void selectLibrary() {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle("Selecionar biblioteca do Brasfoot");
+        JFileChooser chooser = createLibraryChooser(presenter.getInstallationDirectory());
         if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION
                 && confirmLeavingChanges("Trocar biblioteca do Brasfoot")) {
             presenter.selectBrasfootLibrary(chooser.getSelectedFile().toPath());
         }
+    }
+
+    /**
+     * Seletor do jogo: aceita arquivo e pasta. BF26 pode ser o
+     * brasfoot26.exe, a pasta do jogo ou o zip do pacote; o Brasfoot
+     * antigo continua sendo o .exe/.jar com classes best.*.
+     */
+    static JFileChooser createLibraryChooser(Path installationDirectory) {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("Selecionar Brasfoot (BF26: exe, pasta ou zip; antigo: exe/jar)");
+        chooser.setApproveButtonText("Selecionar");
+        chooser.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
+        chooser.setAcceptAllFileFilterUsed(false);
+        chooser.setFileFilter(new FileFilter() {
+            @Override public boolean accept(File file) {
+                if (file.isDirectory()) {
+                    return true;
+                }
+                String name = file.getName().toLowerCase();
+                return name.endsWith(".exe") || name.endsWith(".jar") || name.endsWith(".zip");
+            }
+
+            @Override public String getDescription() {
+                return "Brasfoot BF26 (brasfoot26.exe, pasta ou zip) ou Brasfoot antigo (.exe, .jar)";
+            }
+        });
+        if (installationDirectory != null && isBrowsableDirectory(installationDirectory)) {
+            chooser.setCurrentDirectory(installationDirectory.toFile());
+        }
+        return chooser;
     }
 
     private int pendingDrafts() {

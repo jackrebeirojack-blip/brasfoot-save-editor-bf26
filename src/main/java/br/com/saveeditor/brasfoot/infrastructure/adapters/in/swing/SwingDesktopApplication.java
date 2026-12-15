@@ -21,10 +21,11 @@ public final class SwingDesktopApplication {
             }
             Object[] options = {"Normal", "Live Editor"};
             String description = """
-                    Normal — Abre um save .s22 para editar e gravar pelo editor.
+                    Normal — Abre save .s22 do Brasfoot antigo ou save .sav do BF26.
+                    No BF26, selecione o brasfoot26.exe, a pasta ou o zip e depois abra o .sav.
 
-                    Live Editor — Conecta ao Brasfoot aberto e traz a carreira para as mesmas abas.
-                    Na revisão, você pode aplicar as alterações no jogo ou salvar uma cópia.
+                    Live Editor — Só para o Brasfoot antigo (.s22): conecta ao jogo aberto
+                    e traz a carreira para as mesmas abas. Não funciona no BF26.
                     """;
             int choice = JOptionPane.showOptionDialog(null, description, "Modo do Brasfoot Save Editor",
                     JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[0]);

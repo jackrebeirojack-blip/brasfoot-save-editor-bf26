@@ -9,6 +9,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.zip.GZIPOutputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -155,6 +157,43 @@ class Bf26SaveServiceTest {
         assertEquals(20, service.squad(reread, mine).get(1).age());
         assertFalse(service.squad(reread, mine).get(1).injured());
         assertEquals(10_000_000.0, reread.summary().money());
+    }
+
+    @Test
+    void recognizesBf26GameByExeFolderParentFolderAndZip(@TempDir Path dir) throws Exception {
+        Path gameDir = Files.createDirectories(dir.resolve("BF26"));
+        Path exe = Files.createFile(gameDir.resolve("brasfoot26.exe"));
+        assertTrue(service.isBf26GamePackage(exe));
+        assertTrue(service.isBf26GamePackage(gameDir));
+        assertTrue(service.isBf26GamePackage(dir));
+        assertEquals(gameDir, service.bf26InstallationDirectory(dir));
+        assertEquals(gameDir, service.bf26InstallationDirectory(exe));
+
+        Path renamed = dir.resolve("jogo-renomeado.exe");
+        Files.writeString(renamed, "MZ GameData PlayerInfo FinanceManager serialization-config");
+        assertTrue(service.isBf26GamePackage(renamed));
+
+        Path zip = dir.resolve("BF26.zip");
+        try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(zip))) {
+            out.putNextEntry(new ZipEntry("BF26/META-INF/native-image/serialization-config.json"));
+            out.write("{\"types\":[{\"name\":\"GameData\"},{\"name\":\"Team\"},"
+                    .concat("{\"name\":\"Player\"},{\"name\":\"Coach\"}]}")
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            out.closeEntry();
+        }
+        assertTrue(service.isBf26GamePackage(zip));
+
+        Path configOnly = Files.createDirectories(dir.resolve("so-config"));
+        Path config = Files.createDirectories(configOnly.resolve("META-INF").resolve("native-image"))
+                .resolve("serialization-config.json");
+        Files.writeString(config, "\"GameData\" \"Team\" \"Player\" \"Coach\"");
+        assertTrue(service.isBf26GamePackage(configOnly));
+
+        Path otherExe = dir.resolve("outro.exe");
+        Files.writeString(otherExe, "programa qualquer");
+        assertFalse(service.isBf26GamePackage(otherExe));
+        assertFalse(service.isBf26GamePackage(dir.resolve("nao-existe.exe")));
+        assertFalse(service.isBf26GamePackage(null));
     }
 
     @Test

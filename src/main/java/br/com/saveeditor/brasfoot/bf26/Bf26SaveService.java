@@ -133,33 +133,159 @@ public class Bf26SaveService {
     }
 
     /**
-     * True se o pacote do jogo é o BF26: zip contendo
-     * {@code META-INF/native-image/serialization-config.json} com as classes
-     * GameData/Team/Player/Coach, ou o executável {@code brasfoot26.exe}.
+     * True se a seleção é o jogo BF26, em qualquer forma comum de selecionar:
+     * o executável {@code brasfoot26.exe} solto (mesmo renomeado, pelos
+     * marcadores internos), a pasta do jogo (contendo o executável e/ou
+     * {@code META-INF/native-image/serialization-config.json}), uma pasta
+     * pai contendo {@code BF26/}, ou o zip do pacote.
+     *
+     * <p>Só leitura de nomes/conteúdo para validar; o executável nunca é
+     * executado. O caminho antigo ({@code best.*}) não passa por aqui.
      */
     public boolean isBf26GamePackage(Path path) {
-        String name = path.getFileName().toString().toLowerCase();
-        if (name.equals("brasfoot26.exe")) {
-            return true;
-        }
-        if (!name.endsWith(".zip")) {
+        if (path == null) {
             return false;
         }
+        Path absolute = path.toAbsolutePath().normalize();
+        try {
+            if (Files.isDirectory(absolute)) {
+                return isBf26GameDirectory(absolute)
+                        || isBf26GameDirectory(absolute.resolve("BF26"));
+            }
+            if (!Files.isRegularFile(absolute) || absolute.getFileName() == null) {
+                return false;
+            }
+            String name = absolute.getFileName().toString().toLowerCase();
+            if (name.equals("brasfoot26.exe")) {
+                return true;
+            }
+            if (name.endsWith(".exe")) {
+                return hasBf26ExecutableMarkers(absolute);
+            }
+            if (name.endsWith(".zip")) {
+                return isBf26GameZip(absolute);
+            }
+            return false;
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** Pasta que deve ser usada como instalação para a seleção reconhecida. */
+    public Path bf26InstallationDirectory(Path path) {
+        Path absolute = path.toAbsolutePath().normalize();
+        if (Files.isDirectory(absolute)) {
+            Path nested = absolute.resolve("BF26");
+            if (!isBf26GameDirectory(absolute) && isBf26GameDirectory(nested)) {
+                return nested;
+            }
+            return absolute;
+        }
+        Path parent = absolute.getParent();
+        return parent != null ? parent : absolute;
+    }
+
+    private boolean isBf26GameDirectory(Path directory) {
+        if (!Files.isDirectory(directory)) {
+            return false;
+        }
+        if (Files.isRegularFile(directory.resolve("brasfoot26.exe"))) {
+            return true;
+        }
+        Path config = directory.resolve("META-INF")
+                .resolve("native-image").resolve("serialization-config.json");
+        try {
+            return Files.isRegularFile(config)
+                    && hasBf26SerializationClasses(Files.readString(config, StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private boolean isBf26GameZip(Path path) {
+        boolean hasExecutable = false;
         try (ZipFile zip = new ZipFile(path.toFile())) {
             var entries = zip.entries();
             while (entries.hasMoreElements()) {
                 ZipEntry entry = entries.nextElement();
-                if (entry.getName().endsWith("META-INF/native-image/serialization-config.json")) {
+                String entryName = entry.getName().replace('\\', '/');
+                if (entryName.equals("brasfoot26.exe")
+                        || entryName.endsWith("/brasfoot26.exe")) {
+                    hasExecutable = true;
+                }
+                if (entryName.endsWith("META-INF/native-image/serialization-config.json")) {
                     String text;
                     try (InputStream in = zip.getInputStream(entry)) {
                         text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
                     }
-                    return text.contains("\"GameData\"") && text.contains("\"Team\"")
-                            && text.contains("\"Player\"") && text.contains("\"Coach\"");
+                    if (hasBf26SerializationClasses(text)) {
+                        return true;
+                    }
                 }
             }
         } catch (IOException e) {
             return false;
+        }
+        return hasExecutable;
+    }
+
+    private boolean hasBf26SerializationClasses(String text) {
+        return text.contains("\"GameData\"") && text.contains("\"Team\"")
+                && text.contains("\"Player\"") && text.contains("\"Coach\"");
+    }
+
+    /**
+     * Executável nativo renomeado: procura, só lendo os bytes, marcadores
+     * fortes das classes do save BF26. Exige vários marcadores juntos para
+     * não confundir com outro programa qualquer.
+     */
+    private boolean hasBf26ExecutableMarkers(Path path) throws IOException {
+        byte[][] markers = {
+                "GameData".getBytes(StandardCharsets.US_ASCII),
+                "PlayerInfo".getBytes(StandardCharsets.US_ASCII),
+                "FinanceManager".getBytes(StandardCharsets.US_ASCII),
+                "serialization-config".getBytes(StandardCharsets.US_ASCII),
+                "brasfoot26".getBytes(StandardCharsets.US_ASCII)
+        };
+        boolean[] found = new boolean[markers.length];
+        int remaining = markers.length;
+        int overlap = 64;
+        byte[] previousTail = new byte[0];
+        try (InputStream in = Files.newInputStream(path)) {
+            byte[] buffer = new byte[64 * 1024];
+            int read;
+            while ((read = in.read(buffer)) >= 0 && remaining > 0) {
+                byte[] chunk = new byte[previousTail.length + read];
+                System.arraycopy(previousTail, 0, chunk, 0, previousTail.length);
+                System.arraycopy(buffer, 0, chunk, previousTail.length, read);
+                for (int i = 0; i < markers.length; i++) {
+                    if (!found[i] && contains(chunk, markers[i])) {
+                        found[i] = true;
+                        remaining--;
+                    }
+                }
+                int tailLength = Math.min(overlap, chunk.length);
+                previousTail = new byte[tailLength];
+                System.arraycopy(chunk, chunk.length - tailLength, previousTail, 0, tailLength);
+            }
+        }
+        int count = 0;
+        for (boolean markerFound : found) {
+            if (markerFound) count++;
+        }
+        // GameData + pelo menos dois outros marcadores fortes.
+        return found[0] && count >= 3;
+    }
+
+    private boolean contains(byte[] haystack, byte[] needle) {
+        outer:
+        for (int i = 0; i <= haystack.length - needle.length; i++) {
+            for (int j = 0; j < needle.length; j++) {
+                if (haystack[i + j] != needle[j]) {
+                    continue outer;
+                }
+            }
+            return true;
         }
         return false;
     }
